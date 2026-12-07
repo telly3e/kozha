@@ -6,19 +6,18 @@
 
 ### 首页与视觉
 
-- 内置动态极光背景，可在主题配置中开关
-- 暗色模式使用更深、更柔和的动态粒子背景
-- 浅色模式使用更鲜明的动态渐变背景
-- 支持自定义桌面端/移动端背景图片
-- 支持自定义 Logo、插图、主题模式和导航链接
+- 内置 **Silk 丝绸流光**（纯 WebGL2）与 **Aurora 极光**动态背景，可在主题配置 `BuiltinBackgroundStyle` 中切换（`silk` / `aurora` / `none`）
+- 支持通过 `SilkBackgroundColor` 自定义 Silk 丝绸背景主色调（留空默认 `#7B7481`）
+- 支持自定义桌面端/移动端背景图片、Logo、插图、主题模式和导航链接
+- 内置 **四季飘落彩蛋**（`EnableSeasonalEasterEgg`）：每次打开页面有 33% 几率自动触发当季轻量微粒（春 `💐` 落樱、夏 `🏖️` 萤火、秋 `🍂` 落叶、冬 `🎄`/`☃️` 初雪），点击“概览”前的图标可随时手动切换或关闭
+- 内置 **游客隐私脱敏模式**（`EnableGuestPrivacyMode`，默认关闭）：开启后未登录访客隐藏标签、流量条、价格/剩余天数与资产卡片，并将机器名称替换为单次会话随机代号，登录后台后自动恢复完整信息
+- 路由与地图按需懒加载（`ServerDetail`、`GlobalMap`、`ServiceTracker`），大幅缩减首屏 JS 体积
 
 ### 分组与地区筛选
 
-- 首页支持服务器分组筛选
-- 移动端分组自动切换为下拉栏，避免控件拥挤
-- 支持按服务器地区筛选，并显示地区旗帜
-- 中文界面显示中文地区名，其余语言显示英文地区名
-- 可在主题配置中选择使用 Emoji 旗帜或 SVG 旗帜
+- 首页分组栏与详情页 Tab 采用 **Rubber Segment** 橡胶流动滑动切换，支持鼠标拖拽切换
+- 地区筛选、移动端分组、排序与图表时间范围采用 **Glide Select** 弹性浮层下拉，支持跟手高亮滑行与一键清除筛选
+- 中文界面显示中文地区名，其余语言显示英文地区名，支持 Emoji 或 SVG 旗帜
 - 支持通过 `GroupOrder` 自定义首页分组顺序，未列出的分组会按名称排列
 
 ### 流量进度条
@@ -34,7 +33,7 @@
 - 支持默认账单货币设置
 - 支持通过服务器 tags 元标签或 JSON 配置覆盖单台服务器货币
 - 支持人民币符号显示风格切换
-- 可选显示资产统计浮窗
+- 可选显示资产统计浮窗，默认按**剩余价值倒序**排列（支持剩余价值/原价正倒序，未填价值与免费节点固定置底）
 
 ### 服务监控与地图
 
@@ -43,28 +42,21 @@
 - 优先使用 Komari 的公开 Ping 接口，并兼容旧版 `common:getRecords` 返回结构
 - 可在主题配置中开关全球地图
 
-### 网络监控图表
+### 网络与详情监控图表
 
-- 机器详情页提供独立的 Network 视图
-- 新版 Komari 优先使用 Metric API 查询 `ping.latency_ms`
+- 机器详情页提供独立的 Detail 与 Network 视图，6 张实时系统图表均支持鼠标悬浮 Tooltip
+- 自动联动 [komari-plugin-cpu-steal-monitor](https://github.com/Chen017/komari-plugin-cpu-steal-monitor) 插件（可通过 `EnableCpuStealMonitor` 开关）：检测到插件时在详情页展示 CPU Steal 历史趋势与最新值/均值/峰值，未安装插件时静默隐藏
+- 新版 Komari 优先使用 Metric API 查询 `ping.latency_ms`（启用 `fill_empty: true`），机器离线或 100% 丢包时曲线真实断线并按时间轴比例留白，不再两点直连
 - 同时使用 `ping.loss` 计算丢包率，并按 Metric 样本数对聚合结果加权
-- 延迟检测时长根据 `ping.latency_ms` 与 `ping.loss` 的后台保留时长动态生成
-- 默认提供 `1h`、`12h`、`24h`、`3d`、`7d`、`30d`，超出默认范围时追加后台配置的准确时长
-- 后台保留 3 天时显示到 `3d`，保留 14 天时追加 `14d`，保留 40 天时追加 `40d`
-- 按时间范围请求合适的显示粒度：`1h`/`12h` 约 1 分钟一个点，`24h` 约 3 分钟一个点，超过 24 小时约 30 分钟一个点
-- Ping 任务顺序跟随 `public:getPublicPingTasks` 返回的后台任务配置顺序，避免 Metric API 返回顺序造成排列变化
-- 旧版 Komari 没有 Metric API 时自动回退到兼容接口
-- 支持点击顶部探针卡片聚焦单个或多个监控项
-- 支持点击底部图例隐藏或恢复对应曲线
-- 多条探针曲线使用统一时间点降采样，鼠标悬停时可同时查看各曲线数值
-- 支持 Peak cut 削峰，让异常峰值场景下的趋势更易读
+- 延迟检测时长根据 `ping.latency_ms` 与 `ping.loss` 的后台保留时长动态生成（默认 `1h`、`12h`、`24h`、`3d`、`7d`、`30d`，超出时追加后台实际保留时长）
+- Ping 任务顺序跟随 `public:getPublicPingTasks` 返回的后台任务配置顺序；旧版 Komari 自动回退兼容接口
+- 支持点击顶部探针卡片聚焦单个或多个监控项、点击底部图例隐藏/恢复曲线，并支持 Peak cut 削峰
 
 ### 标签系统
 
+- 采用柔和半透明微描边现代标签样式，明暗模式自动适配
 - 支持以 `;` 分隔多个标签，匹配 Komari 后端格式
-- 支持颜色标签，例如 `So-net<red>;CDN<blue>`
-- 支持 Radix UI 颜色名：Gray、Gold、Red、Blue、Green、Purple、Teal、Sky 等
-- 未指定颜色的标签会根据文本哈希自动分配颜色
+- 支持颜色标签，例如 `So-net<red>;CDN<blue>`，兼容 Radix UI 颜色名，未指定颜色时按文本哈希自动分配
 
 ## 安装方法
 
@@ -124,10 +116,13 @@ npm run build
 - i18next
 
 ## Credits
+
 本项目参考了以下开源项目，特别感谢他们的分享！
-https://github.com/Akizon77/nezha-dash-v1
-https://github.com/BITJEBE/nezha-BITJEBE
-https://codepen.io/Jiironimo/pen/PwGOdoL
+- https://github.com/Akizon77/nezha-dash-v1
+- https://github.com/BITJEBE/nezha-BITJEBE
+- https://codepen.io/Jiironimo/pen/PwGOdoL
+- https://reactbits.dev/
 
 ## 许可证
+
 Apache-2.0
