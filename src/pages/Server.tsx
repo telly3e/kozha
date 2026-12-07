@@ -17,13 +17,13 @@ import { useWebSocketContext } from "@/hooks/use-websocket-context"
 import { fetchServerGroup } from "@/lib/nezha-api"
 import { ALL_REGIONS, canShowRegionFlag, getRegionOptions, getServerRegionCode } from "@/lib/region"
 import { cn, formatNezhaInfo } from "@/lib/utils"
-import { NezhaWebsocketResponse } from "@/types/nezha-api"
 import { ServerGroup } from "@/types/nezha-api"
 import { ArrowDownIcon, ArrowUpIcon, ArrowsUpDownIcon, ChartBarSquareIcon, MapIcon, MapPinIcon, ViewColumnsIcon, XMarkIcon } from "@heroicons/react/20/solid"
 import { useQuery } from "@tanstack/react-query"
 import { Suspense, lazy, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
+// 地图与服务监控按需加载，减少首屏体积
 const GlobalMap = lazy(() => import("@/components/GlobalMap"))
 const ServiceTracker = lazy(() => import("@/components/ServiceTracker").then((m) => ({ default: m.ServiceTracker })))
 
@@ -119,7 +119,7 @@ export default function Servers() {
     restoreScrollPosition()
   }, [])
 
-  const nezhaWsData = lastMessage ? (JSON.parse(lastMessage.data) as NezhaWebsocketResponse) : null
+  const nezhaWsData = lastMessage
 
   const groupTabs = [
     "All",

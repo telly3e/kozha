@@ -1,5 +1,6 @@
 import { SharedClient } from "@/hooks/use-rpc2"
 import { getKomariNodes, komariToNezhaWebsocketResponse } from "@/lib/utils"
+import { NezhaWebsocketResponse } from "@/types/nezha-api"
 import React, { useEffect, useRef, useState } from "react"
 
 import { WebSocketContext, WebSocketContextType } from "./websocket-context"
@@ -10,8 +11,8 @@ interface WebSocketProviderProps {
 }
 
 export const WebSocketProvider: React.FC<WebSocketProviderProps> = ({ url, children }) => {
-  const [lastMessage, setLastMessage] = useState<{ data: string } | null>(null)
-  const [messageHistory, setMessageHistory] = useState<{ data: string }[]>([]) // 新增历史消息状态
+  const [lastMessage, setLastMessage] = useState<NezhaWebsocketResponse | null>(null)
+  const [messageHistory, setMessageHistory] = useState<NezhaWebsocketResponse[]>([]) // 新增历史消息状态
   const [connected, setConnected] = useState(false)
   const [needReconnect, setNeedReconnect] = useState(false)
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
@@ -25,9 +26,9 @@ export const WebSocketProvider: React.FC<WebSocketProviderProps> = ({ url, child
       .call("common:getNodesLatestStatus")
       .then((res) => {
         const nzwsres = komariToNezhaWebsocketResponse(res)
-        setLastMessage({ data: JSON.stringify(nzwsres) })
+        setLastMessage(nzwsres)
         setMessageHistory((prev) => {
-          const updated = [{ data: JSON.stringify(nzwsres) }, ...prev]
+          const updated = [nzwsres, ...prev]
           return updated.slice(0, 30)
         })
       })
@@ -46,24 +47,36 @@ export const WebSocketProvider: React.FC<WebSocketProviderProps> = ({ url, child
       setConnected(true)
     })
 
-    intervalRef.current = setInterval(() => {
-      if (document.visibilityState === "hidden") return
-      getData()
-    }, 2000)
-
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === "visible") {
+    const startPolling = () => {
+      if (intervalRef.current) return
+      intervalRef.current = setInterval(() => {
         getData()
-      }
+      }, 2000)
     }
-    document.addEventListener("visibilitychange", handleVisibilityChange)
 
-    return () => {
-      document.removeEventListener("visibilitychange", handleVisibilityChange)
+    const stopPolling = () => {
       if (intervalRef.current) {
         clearInterval(intervalRef.current)
         intervalRef.current = null
       }
+    }
+
+    // 标签页隐藏时暂停轮询，切回时立即刷新一次再恢复
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        stopPolling()
+      } else {
+        getData()
+        startPolling()
+      }
+    }
+
+    if (!document.hidden) startPolling()
+    document.addEventListener("visibilitychange", handleVisibilityChange)
+
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange)
+      stopPolling()
     }
   }, [])
 
