@@ -1,3 +1,4 @@
+import { useGuestPrivacy } from "@/hooks/use-guest-privacy"
 import useTooltip from "@/hooks/use-tooltip"
 import { geoJsonString } from "@/lib/geo-json-string"
 import { countryCoordinates } from "@/lib/geo-limit"
@@ -76,6 +77,7 @@ interface InteractiveMapProps {
 
 export function InteractiveMap({ countries, serverCounts, width, height, filteredFeatures, nezhaServerList, now }: InteractiveMapProps) {
   const { setTooltipData } = useTooltip()
+  const { getDisplayName } = useGuestPrivacy()
 
   const projection = geoEquirectangular()
     .scale(140)
@@ -119,7 +121,7 @@ export function InteractiveMap({ countries, serverCounts, width, height, filtere
                     const countryServers = nezhaServerList
                       .filter((server: NezhaServer) => server.country_code?.toUpperCase() === countryCode)
                       .map((server: NezhaServer) => ({
-                        name: server.name,
+                        name: getDisplayName(server),
                         status: formatNezhaInfo(now, server).online,
                       }))
                     setTooltipData({
@@ -157,7 +159,7 @@ export function InteractiveMap({ countries, serverCounts, width, height, filtere
                   const countryServers = nezhaServerList
                     .filter((server: NezhaServer) => server.country_code?.toUpperCase() === countryCode.toUpperCase())
                     .map((server: NezhaServer) => ({
-                      name: server.name,
+                      name: getDisplayName(server),
                       status: formatNezhaInfo(now, server).online,
                     }))
                   setTooltipData({
