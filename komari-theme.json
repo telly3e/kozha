@@ -30,7 +30,14 @@
                 "type": "select",
                 "options": "silk,aurora,none",
                 "default": "silk",
-                "help": "未设置背景图片时使用的内置背景：silk（丝绸流光，自动适配明暗模式）、aurora（极光背景）、none（纯色）。"
+                "help": "未设置背景图片时使用的内置背景：silk（丝绸流光）、aurora（极光背景）、none（纯色）。"
+            },
+            {
+                "key": "SilkBackgroundColor",
+                "name": "Silk 丝绸背景色",
+                "type": "string",
+                "default": "",
+                "help": "自定义 Silk 丝绸背景主色调（支持 HEX 如 #7B7481、#4F6D6A、#5E6B80），留空则使用默认色 #7B7481。"
             },
             {
                 "key": "EnableAnimatedAuroraBackground",
@@ -191,7 +198,7 @@
                 "key": "EnableGuestPrivacyMode",
                 "name": "游客隐私脱敏模式",
                 "type": "switch",
-                "default": true,
+                "default": false,
                 "help": "开启后未登录访客将隐藏节点标签、流量进度条、价格/剩余天数与资产统计卡片，并将服务器名称替换为本次访问随机生成的代号；登录后台后自动恢复完整信息。"
             },
             {

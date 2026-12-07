@@ -36,7 +36,7 @@ export function getMaskedServerName(key: string | number): string {
 export function isGuestPrivacyConfigEnabled(): boolean {
   if (typeof window === "undefined") return false
   const raw = (window as unknown as Record<string, unknown>).EnableGuestPrivacyMode
-  return raw !== false && raw !== "false" && raw !== "0"
+  return raw === true || raw === "true" || raw === "1"
 }
 
 export async function fetchAuthStatus(): Promise<boolean> {

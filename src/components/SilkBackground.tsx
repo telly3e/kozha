@@ -619,13 +619,26 @@ export function Silk({
   )
 }
 
+const DEFAULT_SILK_COLOR = "#7B7481"
+
+function getConfiguredSilkColor(): string {
+  if (typeof window === "undefined") return DEFAULT_SILK_COLOR
+  const raw = (window as unknown as Record<string, unknown>).SilkBackgroundColor
+  if (typeof raw === "string" && raw.trim()) {
+    return raw.trim()
+  }
+  return DEFAULT_SILK_COLOR
+}
+
 export default function SilkBackground() {
+  const silkColor = getConfiguredSilkColor()
+
   return (
     <div className="pointer-events-none fixed inset-0 z-0 min-h-lvh overflow-hidden" aria-hidden="true">
       <Silk
         speed={6}
         scale={1}
-        color="#7B7481"
+        color={silkColor}
         sheenColor="#ffffff"
         noiseIntensity={1.5}
         rotation={0}
