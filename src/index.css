@@ -512,31 +512,65 @@ body.komari-silk-active .server-info > div:first-child .bg-transparent .text-mut
   color: rgba(255, 255, 255, 0.64);
 }
 
-/* Silk 背景下卡片与工具栏按钮升级为通透磨砂液态玻璃质感（消除浅色纯白块割裂感） */
-body.komari-silk-active .bg-card:not(.bg-transparent) {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.58) 0%, rgba(248, 246, 252, 0.46) 100%) !important;
-  border-color: rgba(255, 255, 255, 0.42) !important;
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
+/* Silk 背景下浅色卡片：高不透明度柔白 + 内收黑色高光环；顶部四张概览卡片 hover 时高亮对应主题色；暗色模式保持黑曜石玻璃 */
+html:not(.dark) body.komari-silk-active .bg-card:not(.bg-transparent) {
+  background-color: rgba(255, 255, 255, 0.86) !important;
+  border-color: rgba(15, 14, 20, 0.14) !important;
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.72),
-    0 12px 32px -12px rgba(10, 8, 18, 0.36),
-    0 2px 8px -2px rgba(10, 8, 18, 0.16) !important;
+    inset 0 0 0 1px rgba(15, 14, 20, 0.08),
+    0 10px 28px -10px rgba(10, 8, 18, 0.34),
+    0 2px 6px -1px rgba(10, 8, 18, 0.16) !important;
   transition:
-    background 0.22s ease,
-    border-color 0.22s ease,
-    box-shadow 0.22s ease,
-    transform 0.22s ease;
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
-body.komari-silk-active .server-card-list .bg-card:hover,
-body.komari-silk-active .server-inline-list .bg-card:hover {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.68) 0%, rgba(250, 248, 255, 0.56) 100%) !important;
-  border-color: rgba(255, 255, 255, 0.60) !important;
+html:not(.dark) body.komari-silk-active .server-card-list .bg-card:hover,
+html:not(.dark) body.komari-silk-active .server-inline-list .bg-card:hover {
+  background-color: rgba(255, 255, 255, 0.97) !important;
+  border-color: rgba(15, 14, 20, 0.42) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.86),
-    0 16px 38px -12px rgba(10, 8, 18, 0.44),
-    0 4px 12px -2px rgba(10, 8, 18, 0.2) !important;
+    inset 0 0 0 0.75px rgba(15, 14, 20, 0.28),
+    0 14px 36px -10px rgba(10, 8, 18, 0.44),
+    0 4px 10px -2px rgba(10, 8, 18, 0.20) !important;
+}
+
+/* 顶部概览四张卡片：hover / 选中时向内高亮对应的蓝 / 绿 / 红 / 紫细边框 */
+html:not(.dark) body.komari-silk-active .server-overview > .bg-card:nth-child(1):hover {
+  background-color: rgba(255, 255, 255, 0.97) !important;
+  border-color: rgba(59, 130, 246, 0.85) !important;
+  box-shadow:
+    inset 0 0 0 0.75px rgba(59, 130, 246, 0.45),
+    0 14px 34px -10px rgba(10, 8, 18, 0.38) !important;
+}
+
+html:not(.dark) body.komari-silk-active .server-overview > .bg-card:nth-child(2):hover,
+html:not(.dark) body.komari-silk-active .server-overview > .bg-card:nth-child(2).ring-green-500 {
+  background-color: rgba(255, 255, 255, 0.97) !important;
+  border-color: rgba(34, 197, 94, 0.85) !important;
+  box-shadow:
+    inset 0 0 0 0.75px rgba(34, 197, 94, 0.45),
+    0 14px 34px -10px rgba(10, 8, 18, 0.38) !important;
+}
+
+html:not(.dark) body.komari-silk-active .server-overview > .bg-card:nth-child(3):hover,
+html:not(.dark) body.komari-silk-active .server-overview > .bg-card:nth-child(3).ring-red-500 {
+  background-color: rgba(255, 255, 255, 0.97) !important;
+  border-color: rgba(239, 68, 68, 0.85) !important;
+  box-shadow:
+    inset 0 0 0 0.75px rgba(239, 68, 68, 0.45),
+    0 14px 34px -10px rgba(10, 8, 18, 0.38) !important;
+}
+
+html:not(.dark) body.komari-silk-active .server-overview > .bg-card:nth-child(4):hover {
+  background-color: rgba(255, 255, 255, 0.97) !important;
+  border-color: rgba(168, 85, 247, 0.85) !important;
+  box-shadow:
+    inset 0 0 0 0.75px rgba(168, 85, 247, 0.45),
+    0 14px 34px -10px rgba(10, 8, 18, 0.38) !important;
 }
 
 html.dark body.komari-silk-active .bg-card:not(.bg-transparent) {
@@ -553,21 +587,6 @@ html.dark body.komari-silk-active .server-card-list .bg-card:hover,
 html.dark body.komari-silk-active .server-inline-list .bg-card:hover {
   background: linear-gradient(180deg, rgba(32, 30, 38, 0.78) 0%, rgba(22, 21, 27, 0.70) 100%) !important;
   border-color: rgba(255, 255, 255, 0.18) !important;
-}
-
-/* 顶部圆形功能按钮同步为半透明磨砂玻璃 */
-body.komari-silk-active .header-handles button {
-  background-color: rgba(255, 255, 255, 0.54) !important;
-  border-color: rgba(255, 255, 255, 0.38) !important;
-  backdrop-filter: blur(18px) saturate(175%);
-  -webkit-backdrop-filter: blur(18px) saturate(175%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.7),
-    0 4px 14px -4px rgba(10, 8, 18, 0.25);
-}
-
-body.komari-silk-active .header-handles button:hover {
-  background-color: rgba(255, 255, 255, 0.70) !important;
 }
 
 html.dark body.komari-silk-active .header-handles button {

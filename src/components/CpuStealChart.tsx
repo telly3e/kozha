@@ -1,6 +1,6 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { GlideSelect } from "@/components/ui/glide-select"
 import { buildCpuStealChartData, fetchCpuStealHistory, isCpuStealMonitorEnabled } from "@/lib/cpu-steal-api"
 import { cn, formatTime } from "@/lib/utils"
 import { useQuery } from "@tanstack/react-query"
@@ -90,18 +90,18 @@ export function CpuStealChart({ uuid }: { uuid?: string }) {
             </span>
           </CardDescription>
         </div>
-        <Select value={String(hours)} onValueChange={(v) => setHours(Number(v))}>
-          <SelectTrigger className="w-[72px] h-7 text-xs">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {STEAL_TIME_OPTIONS.map((opt) => (
-              <SelectItem key={opt.hours} value={String(opt.hours)} className="text-xs">
-                {opt.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <GlideSelect
+          value={String(hours)}
+          onValueChange={(v) => setHours(Number(v))}
+          ariaLabel="CPU Steal time range"
+          options={STEAL_TIME_OPTIONS.map((opt) => ({
+            value: String(opt.hours),
+            label: opt.label,
+          }))}
+          triggerContent={<span>{STEAL_TIME_OPTIONS.find((opt) => opt.hours === hours)?.label ?? `${hours}h`}</span>}
+          triggerClassName="h-7 min-w-[68px] rounded-lg border border-input bg-background px-2.5 text-xs font-medium hover:bg-accent/60"
+          menuClassName="min-w-[88px]"
+        />
       </CardHeader>
       <CardContent className="px-4 pb-4 pt-0 sm:px-6">
         {points.length === 0 ? (

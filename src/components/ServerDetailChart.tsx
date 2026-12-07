@@ -1,8 +1,8 @@
 import { Card, CardContent } from "@/components/ui/card"
-import { ChartConfig, ChartContainer } from "@/components/ui/chart"
+import { ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart"
 import { useWebSocketContext } from "@/hooks/use-websocket-context"
 import { formatBytes } from "@/lib/format"
-import { cn, formatNezhaInfo, formatRelativeTime } from "@/lib/utils"
+import { cn, formatNezhaInfo, formatRelativeTime, formatTime } from "@/lib/utils"
 import { NezhaServer, NezhaWebsocketResponse } from "@/types/nezha-api"
 import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -11,6 +11,37 @@ import { Area, AreaChart, CartesianGrid, Line, LineChart, XAxis, YAxis } from "r
 import { CpuStealChart } from "./CpuStealChart"
 import { ServerDetailChartLoading } from "./loading/ServerDetailLoading"
 import AnimatedCircularProgressBar from "./ui/animated-circular-progress-bar"
+
+const formatSpeedValue = (mbps: number) =>
+  mbps >= 1024 ? `${(mbps / 1024).toFixed(2)}G/s` : mbps >= 1 ? `${mbps.toFixed(2)}M/s` : `${(mbps * 1024).toFixed(2)}K/s`
+
+const renderLiveTooltip = (formatVal: (value: number, name: string) => string, labelMap?: Record<string, string>) => (
+  <ChartTooltip
+    isAnimationActive={false}
+    content={
+      <ChartTooltipContent
+        indicator="line"
+        labelKey="timeStamp"
+        labelFormatter={(_, payload) => {
+          const ts = Number(payload?.[0]?.payload?.timeStamp)
+          return Number.isFinite(ts) && ts > 0 ? formatTime(ts) : ""
+        }}
+        formatter={(value, name) => {
+          const num = Number(value)
+          const key = String(name)
+          const displayLabel = labelMap?.[key] || key
+          const displayVal = Number.isFinite(num) ? formatVal(num, key) : "--"
+          return (
+            <div className="flex flex-1 items-center justify-between leading-none">
+              <span className="text-muted-foreground">{displayLabel}</span>
+              <span className="ml-2 font-medium text-foreground tabular-nums">{displayVal}</span>
+            </div>
+          )
+        }}
+      />
+    }
+  />
+)
 
 type cpuChartData = {
   timeStamp: string
@@ -175,6 +206,7 @@ function CpuChart({ now, data, messageHistory }: { now: number; data: NezhaServe
                 tickFormatter={(value) => formatRelativeTime(value)}
               />
               <YAxis tickLine={false} axisLine={false} mirror={true} tickMargin={-15} domain={[0, 100]} tickFormatter={(value) => `${value}%`} />
+              {renderLiveTooltip((v) => `${v.toFixed(2)}%`, { cpu: "CPU" })}
               <Area isAnimationActive={false} dataKey="cpu" type="step" fill="hsl(var(--chart-1))" fillOpacity={0.3} stroke="hsl(var(--chart-1))" />
             </AreaChart>
           </ChartContainer>
@@ -280,6 +312,7 @@ function ProcessChart({ now, data, messageHistory }: { now: number; data: NezhaS
                 tickFormatter={(value) => formatRelativeTime(value)}
               />
               <YAxis tickLine={false} axisLine={false} mirror={true} tickMargin={-15} />
+              {renderLiveTooltip((v) => `${Math.round(v)}`, { process: t("serverDetailChart.process") })}
               <Area
                 isAnimationActive={false}
                 dataKey="process"
@@ -422,6 +455,7 @@ function MemChart({ now, data, messageHistory }: { now: number; data: NezhaServe
                 tickFormatter={(value) => formatRelativeTime(value)}
               />
               <YAxis tickLine={false} axisLine={false} mirror={true} tickMargin={-15} domain={[0, 100]} tickFormatter={(value) => `${value}%`} />
+              {renderLiveTooltip((v) => `${v.toFixed(1)}%`, { mem: t("serverDetailChart.mem"), swap: t("serverDetailChart.swap") })}
               <Area isAnimationActive={false} dataKey="mem" type="step" fill="hsl(var(--chart-8))" fillOpacity={0.3} stroke="hsl(var(--chart-8))" />
               <Area
                 isAnimationActive={false}
@@ -541,6 +575,7 @@ function DiskChart({ now, data, messageHistory }: { now: number; data: NezhaServ
                 tickFormatter={(value) => formatRelativeTime(value)}
               />
               <YAxis tickLine={false} axisLine={false} mirror={true} tickMargin={-15} domain={[0, 100]} tickFormatter={(value) => `${value}%`} />
+              {renderLiveTooltip((v) => `${v.toFixed(1)}%`, { disk: t("serverDetailChart.disk") })}
               <Area isAnimationActive={false} dataKey="disk" type="step" fill="hsl(var(--chart-5))" fillOpacity={0.3} stroke="hsl(var(--chart-5))" />
             </AreaChart>
           </ChartContainer>
@@ -682,6 +717,7 @@ function NetworkChart({ now, data, messageHistory }: { now: number; data: NezhaS
                 domain={[1, maxDownload]}
                 tickFormatter={(value) => `${value.toFixed(0)}M/s`}
               />
+              {renderLiveTooltip((v) => formatSpeedValue(v), { upload: t("serverDetailChart.upload"), download: t("serverDetailChart.download") })}
               <Line isAnimationActive={false} dataKey="upload" type="linear" stroke="hsl(var(--chart-1))" strokeWidth={1} dot={false} />
               <Line isAnimationActive={false} dataKey="download" type="linear" stroke="hsl(var(--chart-4))" strokeWidth={1} dot={false} />
             </LineChart>
@@ -803,6 +839,7 @@ function ConnectChart({ now, data, messageHistory }: { now: number; data: NezhaS
                 tickFormatter={(value) => formatRelativeTime(value)}
               />
               <YAxis tickLine={false} axisLine={false} mirror={true} tickMargin={-15} type="number" interval="preserveStartEnd" />
+              {renderLiveTooltip((v) => `${Math.round(v)}`, { tcp: "TCP", udp: "UDP" })}
               <Line isAnimationActive={false} dataKey="tcp" type="linear" stroke="hsl(var(--chart-1))" strokeWidth={1} dot={false} />
               <Line isAnimationActive={false} dataKey="udp" type="linear" stroke="hsl(var(--chart-4))" strokeWidth={1} dot={false} />
             </LineChart>

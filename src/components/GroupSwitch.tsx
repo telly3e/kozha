@@ -154,6 +154,7 @@ export default function GroupSwitch({
   }, [tabsKey])
 
   useEffect(() => {
+    if (!storageKey) return
     const savedTab = sessionStorage.getItem(storageKey)
     if (savedTab && tabs.includes(savedTab) && savedTab !== currentTab) {
       setCurrentTab(savedTab)

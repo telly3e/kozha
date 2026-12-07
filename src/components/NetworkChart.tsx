@@ -12,8 +12,8 @@ import { useTranslation } from "react-i18next"
 import { Area, CartesianGrid, ComposedChart, Line, XAxis, YAxis } from "recharts"
 
 import NetworkChartLoading from "./NetworkChartLoading"
+import { GlideSelect } from "./ui/glide-select"
 import { Label } from "./ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select"
 import { Switch } from "./ui/switch"
 
 interface ResultItem {
@@ -532,18 +532,18 @@ export const NetworkChartClient = React.memo(function NetworkChart({
             {chartDataKey.length} {t("monitor.monitorCount")}
           </CardDescription>
           <div className="flex items-center mt-0.5 space-x-3">
-            <Select value={String(hours)} onValueChange={(v) => onHoursChange(Number(v))}>
-              <SelectTrigger className="w-[70px] h-7 text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {timeOptions.map((opt) => (
-                  <SelectItem key={opt.hours} value={String(opt.hours)} className="text-xs">
-                    {opt.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <GlideSelect
+              value={String(hours)}
+              onValueChange={(v) => onHoursChange(Number(v))}
+              ariaLabel="Time range"
+              options={timeOptions.map((opt) => ({
+                value: String(opt.hours),
+                label: opt.label,
+              }))}
+              triggerContent={<span>{timeOptions.find((opt) => opt.hours === hours)?.label ?? `${hours}h`}</span>}
+              triggerClassName="h-7 min-w-[68px] rounded-lg border border-input bg-background px-2.5 text-xs font-medium hover:bg-accent/60"
+              menuClassName="min-w-[88px]"
+            />
             <div className="flex items-center space-x-2">
               <Switch id="Peak" checked={isPeakEnabled} onCheckedChange={setIsPeakEnabled} />
               <Label className="text-xs" htmlFor="Peak">

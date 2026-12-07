@@ -181,6 +181,13 @@
                 "help": "开启后在节点详情页自动探测并展示 cpu-steal-monitor 插件的 CPU Steal 历史图表（未安装插件时自动隐藏）。"
             },
             {
+                "key": "EnableSeasonalEasterEgg",
+                "name": "四季飘落彩蛋",
+                "type": "switch",
+                "default": true,
+                "help": "开启后每次打开页面有 33% 几率自动触发当季飘落彩蛋（春💐/夏🏖️/秋🍂/冬🎄☃️），其余默认关闭；点击“概览”前的图标也可随时手动切换。"
+            },
+            {
                 "name": "卡片显示设置",
                 "type": "title"
             },

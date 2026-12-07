@@ -1,11 +1,9 @@
 import AssetSummaryWidget from "@/components/AssetSummaryWidget"
-import GlobalMap from "@/components/GlobalMap"
 import GroupSwitch from "@/components/GroupSwitch"
 import ServerFlag from "@/components/ServerFlag"
 import ServerCard from "@/components/ServerCard"
 import ServerCardInline from "@/components/ServerCardInline"
 import ServerOverview from "@/components/ServerOverview"
-import { ServiceTracker } from "@/components/ServiceTracker"
 import VisitorCapsuleBar from "@/components/VisitorCapsuleBar"
 import { Loader } from "@/components/loading/Loader"
 import { GlideSelect } from "@/components/ui/glide-select"
@@ -22,8 +20,11 @@ import { NezhaWebsocketResponse } from "@/types/nezha-api"
 import { ServerGroup } from "@/types/nezha-api"
 import { ArrowDownIcon, ArrowUpIcon, ArrowsUpDownIcon, ChartBarSquareIcon, MapIcon, MapPinIcon, ViewColumnsIcon, XMarkIcon } from "@heroicons/react/20/solid"
 import { useQuery } from "@tanstack/react-query"
-import { useEffect, useRef, useState } from "react"
+import { Suspense, lazy, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
+
+const GlobalMap = lazy(() => import("@/components/GlobalMap"))
+const ServiceTracker = lazy(() => import("@/components/ServiceTracker").then((m) => ({ default: m.ServiceTracker })))
 
 export default function Servers() {
   const { t, i18n } = useTranslation()
@@ -486,8 +487,16 @@ export default function Servers() {
           </PopoverContent>
         </Popover>
       </div>
-      {showMap === "1" && <GlobalMap now={nezhaWsData.now} serverList={nezhaWsData?.servers || []} />}
-      {canShowServicesControl && showServices === "1" && <ServiceTracker serverList={filteredServers} />}
+      {showMap === "1" && (
+        <Suspense fallback={null}>
+          <GlobalMap now={nezhaWsData.now} serverList={nezhaWsData?.servers || []} />
+        </Suspense>
+      )}
+      {canShowServicesControl && showServices === "1" && (
+        <Suspense fallback={null}>
+          <ServiceTracker serverList={filteredServers} />
+        </Suspense>
+      )}
       {inline === "1" && (
         <section ref={containerRef} className="flex flex-col gap-2 overflow-x-scroll scrollbar-hidden mt-6 server-inline-list">
           {filteredServers.map((serverInfo) => (

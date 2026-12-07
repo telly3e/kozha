@@ -15,6 +15,7 @@ import { useTranslation } from "react-i18next"
 import { useNavigate } from "react-router-dom"
 
 import { LanguageSwitcher } from "./LanguageSwitcher"
+import { SEASON_META, cycleSeasonMode, isSeasonalEasterEggEnabled, useSeasonMode } from "./SeasonalEasterEgg"
 import { SearchButton } from "./SearchButton"
 import { LoadingSpinner } from "./loading/Loader"
 import { Button } from "./ui/button"
@@ -285,7 +286,11 @@ function DashboardLink() {
 }
 
 function Overview() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const seasonMode = useSeasonMode()
+  const seasonalEnabled = isSeasonalEasterEggEnabled()
+  const isZh = i18n.language?.toLowerCase().startsWith("zh")
+  const seasonInfo = SEASON_META[seasonMode]
   const [time, setTime] = useState({
     hh: DateTime.now().setLocale("en-US").hour,
     mm: DateTime.now().setLocale("en-US").minute,
@@ -305,7 +310,22 @@ function Overview() {
   }, [])
   return (
     <section className={"mt-10 flex flex-col md:mt-16 header-timer"}>
-      <p className="text-base font-semibold">👋 {t("overview")}</p>
+      <p className="flex items-center gap-1.5 text-base font-semibold">
+        {seasonalEnabled ? (
+          <button
+            type="button"
+            onClick={() => cycleSeasonMode()}
+            title={`${isZh ? seasonInfo.zh : seasonInfo.en} · ${isZh ? "点击切换四季彩蛋" : "Click to cycle seasons"}`}
+            aria-label={isZh ? "切换四季彩蛋" : "Cycle seasonal easter egg"}
+            className="inline-flex cursor-pointer select-none items-center justify-center transition-transform duration-200 hover:scale-125 active:scale-95"
+          >
+            {seasonInfo.icon}
+          </button>
+        ) : (
+          <span>👋</span>
+        )}
+        <span>{t("overview")}</span>
+      </p>
       <div className="flex items-center gap-1.5">
         <p className="text-sm font-medium opacity-50">{t("whereTheTimeIs")}</p>
         <NumberFlowGroup>

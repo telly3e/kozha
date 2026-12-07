@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query"
-import React, { useEffect, useState } from "react"
+import React, { Suspense, lazy, useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Route, BrowserRouter as Router, Routes } from "react-router-dom"
 
 import AuroraBackground from "./components/AuroraBackground"
+import { SeasonalCanvas } from "./components/SeasonalEasterEgg"
 import SilkBackground, { getBuiltinBackgroundStyle } from "./components/SilkBackground"
 import { DashCommand } from "./components/DashCommand"
 import ErrorBoundary from "./components/ErrorBoundary"
@@ -17,7 +18,8 @@ import { cn } from "./lib/utils"
 import ErrorPage from "./pages/ErrorPage"
 import NotFound from "./pages/NotFound"
 import Server from "./pages/Server"
-import ServerDetail from "./pages/ServerDetail"
+
+const ServerDetail = lazy(() => import("./pages/ServerDetail"))
 
 // Route checker component
 const RouteChecker: React.FC = () => {
@@ -74,6 +76,7 @@ const MainApp: React.FC = () => {
     <>
       {showAnimatedAuroraBackground && <AuroraBackground />}
       {showSilkBackground && <SilkBackground />}
+      {themeSettingsReady && <SeasonalCanvas />}
       {/* 固定定位的背景层 */}
       {customBackgroundImage && (
         <div
@@ -127,7 +130,14 @@ const MainApp: React.FC = () => {
           <DashCommand />
           <Routes>
             <Route path="/" element={<Server />} />
-            <Route path="/server/:id" element={<ServerDetail />} />
+            <Route
+              path="/server/:id"
+              element={
+                <Suspense fallback={<div className="min-h-[400px]" />}>
+                  <ServerDetail />
+                </Suspense>
+              }
+            />
             <Route path="/error" element={<ErrorPage />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
