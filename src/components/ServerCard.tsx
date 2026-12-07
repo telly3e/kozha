@@ -1,6 +1,7 @@
 import ServerFlag from "@/components/ServerFlag"
 import ServerUsageBar from "@/components/ServerUsageBar"
 import TrafficBar from "@/components/TrafficBar"
+import { useGuestPrivacy } from "@/hooks/use-guest-privacy"
 import { formatBytes } from "@/lib/format"
 import { GetFontLogoClass, GetOsName, MageMicrosoftWindows } from "@/lib/logo-class"
 import { cn, calcTrafficUsed, formatNezhaInfo, parsePublicNote } from "@/lib/utils"
@@ -16,10 +17,12 @@ import { Card } from "./ui/card"
 export default function ServerCard({ now, serverInfo }: { now: number; serverInfo: NezhaServer }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const { isGuestMasked, getDisplayName } = useGuestPrivacy()
   const { name, country_code, online, cpu, up, down, mem, stg, net_in_transfer, net_out_transfer, public_note, platform, traffic_limit, traffic_limit_type, expired_at } = formatNezhaInfo(
     now,
     serverInfo,
   )
+  const displayName = getDisplayName({ id: serverInfo.id, uuid: serverInfo.uuid, name })
 
   const cardClick = () => {
     sessionStorage.setItem("fromMainPage", "true")
@@ -63,13 +66,13 @@ export default function ServerCard({ now, serverInfo }: { now: number; serverInf
           {showFlag ? <ServerFlag country_code={country_code} /> : null}
         </div>
         <div className="relative flex flex-col">
-          <p className={cn("break-normal font-bold tracking-tight", showFlag ? "text-xs " : "text-sm")}>{name}</p>
+          <p className={cn("break-normal font-bold tracking-tight", showFlag ? "text-xs " : "text-sm")}>{displayName}</p>
           <div
             className={cn("hidden lg:block", {
               "lg:hidden": fixedTopServerName,
             })}
           >
-            {parsedData?.billingDataMod && <BillingInfo parsedData={parsedData} />}
+            {!isGuestMasked && parsedData?.billingDataMod && <BillingInfo parsedData={parsedData} />}
           </div>
         </div>
       </section>
@@ -78,7 +81,7 @@ export default function ServerCard({ now, serverInfo }: { now: number; serverInf
           "lg:flex": fixedTopServerName,
         })}
       >
-        {parsedData?.billingDataMod && <BillingInfo parsedData={parsedData} />}
+        {!isGuestMasked && parsedData?.billingDataMod && <BillingInfo parsedData={parsedData} />}
       </div>
       <div className="flex flex-col lg:items-start items-center gap-2">
         <section
@@ -129,7 +132,7 @@ export default function ServerCard({ now, serverInfo }: { now: number; serverInf
             </div>
           </div>
         </section>
-        {traffic_limit > 0 && (window as unknown as Record<string, unknown>).ShowTrafficBar !== false && (
+        {!isGuestMasked && traffic_limit > 0 && (window as unknown as Record<string, unknown>).ShowTrafficBar !== false && (
           <TrafficBar
             used={calcTrafficUsed(net_out_transfer, net_in_transfer, traffic_limit_type)}
             limit={traffic_limit}
@@ -153,7 +156,7 @@ export default function ServerCard({ now, serverInfo }: { now: number; serverInf
             </Badge>
           </section>
         )}
-        {parsedData?.planDataMod && <PlanInfo parsedData={parsedData} />}
+        {!isGuestMasked && parsedData?.planDataMod && <PlanInfo parsedData={parsedData} />}
       </div>
     </Card>
   ) : (
@@ -182,13 +185,13 @@ export default function ServerCard({ now, serverInfo }: { now: number; serverInf
           {showFlag ? <ServerFlag country_code={country_code} /> : null}
         </div>
         <div className="relative flex flex-col">
-          <p className={cn("break-normal font-bold tracking-tight max-w-[108px]", showFlag ? "text-xs" : "text-sm")}>{name}</p>
+          <p className={cn("break-normal font-bold tracking-tight max-w-[108px]", showFlag ? "text-xs" : "text-sm")}>{displayName}</p>
           <div
             className={cn("hidden lg:block", {
               "lg:hidden": fixedTopServerName,
             })}
           >
-            {parsedData?.billingDataMod && <BillingInfo parsedData={parsedData} />}
+            {!isGuestMasked && parsedData?.billingDataMod && <BillingInfo parsedData={parsedData} />}
           </div>
         </div>
       </section>
@@ -197,9 +200,9 @@ export default function ServerCard({ now, serverInfo }: { now: number; serverInf
           "lg:flex": fixedTopServerName,
         })}
       >
-        {parsedData?.billingDataMod && <BillingInfo parsedData={parsedData} />}
+        {!isGuestMasked && parsedData?.billingDataMod && <BillingInfo parsedData={parsedData} />}
       </div>
-      {parsedData?.planDataMod && <PlanInfo parsedData={parsedData} />}
+      {!isGuestMasked && parsedData?.planDataMod && <PlanInfo parsedData={parsedData} />}
     </Card>
   )
 }

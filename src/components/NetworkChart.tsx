@@ -2,6 +2,7 @@
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { ChartConfig, ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart"
+import { useGuestPrivacy } from "@/hooks/use-guest-privacy"
 import { fetchMonitor, fetchPingRetentionHours } from "@/lib/nezha-api"
 import { cn, formatTime } from "@/lib/utils"
 import { MonitorResponse, NezhaMonitor, ServerMonitorChart } from "@/types/nezha-api"
@@ -139,6 +140,7 @@ export function NetworkChart({
   onAvailabilityChange?: (hasData: boolean) => void
 }) {
   const { t } = useTranslation()
+  const { getDisplayName } = useGuestPrivacy()
   const [hours, setHours] = React.useState(24)
   const { data: pingRetentionHours } = useQuery({
     queryKey: ["ping-retention-hours"],
@@ -214,7 +216,7 @@ export function NetworkChart({
       chartDataKey={chartDataKey}
       chartConfig={initChartConfig}
       chartData={transformedData}
-      serverName={monitorData.data[0].server_name}
+      serverName={getDisplayName({ id: server_id, name: monitorData.data[0].server_name })}
       formattedData={formattedData}
       hours={hours}
       timeOptions={timeOptions}
@@ -316,7 +318,7 @@ export const NetworkChartClient = React.memo(function NetworkChart({
           <button
             key={key}
             data-active={activeCharts.includes(key)}
-            className={`relative z-30 flex cursor-pointer grow basis-0 flex-col justify-center gap-1 border-b border-neutral-200 dark:border-neutral-800 px-6 py-4 text-left data-[active=true]:bg-muted/50 sm:border-l sm:border-t-0 sm:px-6`}
+            className={`relative z-30 flex cursor-pointer grow basis-0 flex-col justify-center gap-1 border-b border-neutral-200 dark:border-neutral-800 px-6 py-4 text-left transition-colors hover:bg-stone-900/[0.04] dark:hover:bg-white/[0.06] data-[active=true]:bg-stone-900/[0.09] dark:data-[active=true]:bg-white/[0.12] data-[active=true]:shadow-[inset_0_-2px_0_0_hsl(var(--foreground))] sm:border-l sm:border-t-0 sm:px-6`}
             onClick={() => handleButtonClick(key)}
           >
             <span className="whitespace-nowrap text-xs text-muted-foreground">{key}</span>

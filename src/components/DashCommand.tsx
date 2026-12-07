@@ -2,6 +2,7 @@
 
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from "@/components/ui/command"
 import { useCommand } from "@/hooks/use-command"
+import { useGuestPrivacy } from "@/hooks/use-guest-privacy"
 import { useTheme } from "@/hooks/use-theme"
 import { useWebSocketContext } from "@/hooks/use-websocket-context"
 import { formatNezhaInfo } from "@/lib/utils"
@@ -17,6 +18,7 @@ export function DashCommand() {
   const navigate = useNavigate()
   const { t } = useTranslation()
   const { setTheme } = useTheme()
+  const { getDisplayName } = useGuestPrivacy()
 
   const { lastMessage, connected } = useWebSocketContext()
 
@@ -75,23 +77,26 @@ export function DashCommand() {
           {nezhaWsData.servers && nezhaWsData.servers.length > 0 && (
             <>
               <CommandGroup heading={t("Servers")}>
-                {nezhaWsData.servers.map((server) => (
-                  <CommandItem
-                    key={server.id}
-                    value={server.name}
-                    onSelect={() => {
-                      navigate(`/server/${server.id}`)
-                      closeCommand()
-                    }}
-                  >
-                    {formatNezhaInfo(nezhaWsData.now, server).online ? (
-                      <span className="h-2 w-2 shrink-0 rounded-full bg-green-500 self-center" />
-                    ) : (
-                      <span className="h-2 w-2 shrink-0 rounded-full bg-red-500 self-center" />
-                    )}
-                    <span>{server.name}</span>
-                  </CommandItem>
-                ))}
+                {nezhaWsData.servers.map((server) => {
+                  const displayName = getDisplayName(server)
+                  return (
+                    <CommandItem
+                      key={server.id}
+                      value={displayName}
+                      onSelect={() => {
+                        navigate(`/server/${server.id}`)
+                        closeCommand()
+                      }}
+                    >
+                      {formatNezhaInfo(nezhaWsData.now, server).online ? (
+                        <span className="h-2 w-2 shrink-0 rounded-full bg-green-500 self-center" />
+                      ) : (
+                        <span className="h-2 w-2 shrink-0 rounded-full bg-red-500 self-center" />
+                      )}
+                      <span>{displayName}</span>
+                    </CommandItem>
+                  )
+                })}
               </CommandGroup>
             </>
           )}

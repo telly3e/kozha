@@ -71,6 +71,10 @@ export default defineConfig(({ mode }) => {
           target: process.env.VITE_API_TARGET,
           changeOrigin: true,
         },
+        "/api/me": {
+          target: process.env.VITE_API_TARGET,
+          changeOrigin: true,
+        },
         "/api/plugin": {
           target: process.env.VITE_API_TARGET,
           changeOrigin: true,

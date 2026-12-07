@@ -10,6 +10,7 @@ import { GlideSelect } from "@/components/ui/glide-select"
 import { Label } from "@/components/ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { SORT_ORDERS, SORT_TYPES, SortOrder, SortType } from "@/context/sort-context"
+import { useGuestPrivacy } from "@/hooks/use-guest-privacy"
 import { useSort } from "@/hooks/use-sort"
 import { useStatus } from "@/hooks/use-status"
 import { useWebSocketContext } from "@/hooks/use-websocket-context"
@@ -35,6 +36,7 @@ export default function Servers() {
   })
   const { lastMessage, connected } = useWebSocketContext()
   const { status } = useStatus()
+  const { isGuestMasked } = useGuestPrivacy()
   const [showServices, setShowServices] = useState<string>("0")
   const [showMap, setShowMap] = useState<string>("0")
   const [inline, setInline] = useState<string>("0")
@@ -272,7 +274,7 @@ export default function Servers() {
         downSpeed={downSpeed}
       />
       {showVisitorCapsule && <VisitorCapsuleBar />}
-      {showAssetCard && <AssetSummaryWidget now={nezhaWsData.now} servers={regionFilteredServers} />}
+      {showAssetCard && !isGuestMasked && <AssetSummaryWidget now={nezhaWsData.now} servers={regionFilteredServers} />}
       <div className="mt-6 flex flex-wrap items-center gap-2 server-overview-controls">
         {/* 左侧视图开关组合胶囊 */}
         <div className="inline-flex h-9 shrink-0 items-center gap-0.5 rounded-full border border-black/[0.06] bg-white/75 p-[3px] shadow-sm backdrop-blur-md dark:border-white/[0.08] dark:bg-stone-900/65">

@@ -3,6 +3,7 @@ import ServerFlag from "@/components/ServerFlag"
 import { ServerDetailLoading } from "@/components/loading/ServerDetailLoading"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
+import { useGuestPrivacy } from "@/hooks/use-guest-privacy"
 import { useWebSocketContext } from "@/hooks/use-websocket-context"
 import { formatBytes } from "@/lib/format"
 import { cn, formatNezhaInfo } from "@/lib/utils"
@@ -19,6 +20,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./ui/t
 export default function ServerDetailOverview({ server_id }: { server_id: string }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const { getDisplayName } = useGuestPrivacy()
 
   const [hasHistory, setHasHistory] = useState(false)
 
@@ -91,7 +93,7 @@ export default function ServerDetailOverview({ server_id }: { server_id: string 
         className="flex flex-none cursor-pointer font-semibold leading-none items-center break-all tracking-tight gap-1 text-xl server-name"
       >
         <BackIcon />
-        {name}
+        {getDisplayName({ id: server.id, uuid: server.uuid, name })}
       </div>
       <section className="flex flex-wrap gap-2 mt-3">
         <Card className="rounded-[10px] bg-transparent border-none shadow-none">

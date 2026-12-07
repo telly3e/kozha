@@ -1,6 +1,7 @@
 import ServerFlag from "@/components/ServerFlag"
 import ServerUsageBar from "@/components/ServerUsageBar"
 import TrafficBar from "@/components/TrafficBar"
+import { useGuestPrivacy } from "@/hooks/use-guest-privacy"
 import { formatBytes } from "@/lib/format"
 import { GetFontLogoClass, GetOsName, MageMicrosoftWindows } from "@/lib/logo-class"
 import { cn, calcTrafficUsed, formatNezhaInfo, parsePublicNote } from "@/lib/utils"
@@ -16,10 +17,12 @@ import { Separator } from "./ui/separator"
 export default function ServerCardInline({ now, serverInfo }: { now: number; serverInfo: NezhaServer }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const { isGuestMasked, getDisplayName } = useGuestPrivacy()
   const { name, country_code, online, cpu, up, down, mem, stg, platform, uptime, net_in_transfer, net_out_transfer, public_note, traffic_limit, traffic_limit_type, expired_at } = formatNezhaInfo(
     now,
     serverInfo,
   )
+  const displayName = getDisplayName({ id: serverInfo.id, uuid: serverInfo.uuid, name })
 
   const cardClick = () => {
     sessionStorage.setItem("fromMainPage", "true")
@@ -49,8 +52,8 @@ export default function ServerCardInline({ now, serverInfo }: { now: number; ser
             {showFlag ? <ServerFlag country_code={country_code} /> : null}
           </div>
           <div className="relative w-28 flex flex-col">
-            <p className={cn("break-normal font-bold tracking-tight", showFlag ? "text-xs " : "text-sm")}>{name}</p>
-            {parsedData?.billingDataMod && <BillingInfo parsedData={parsedData} />}
+            <p className={cn("break-normal font-bold tracking-tight", showFlag ? "text-xs " : "text-sm")}>{displayName}</p>
+            {!isGuestMasked && parsedData?.billingDataMod && <BillingInfo parsedData={parsedData} />}
           </div>
         </section>
         <Separator orientation="vertical" className="h-8 mx-0 ml-2" />
@@ -113,7 +116,7 @@ export default function ServerCardInline({ now, serverInfo }: { now: number; ser
               <div className="flex items-center text-xs font-semibold">{formatBytes(net_in_transfer)}</div>
             </div>
           </section>
-          {traffic_limit > 0 && (window as unknown as Record<string, unknown>).ShowTrafficBar !== false && (
+          {!isGuestMasked && traffic_limit > 0 && (window as unknown as Record<string, unknown>).ShowTrafficBar !== false && (
             <TrafficBar
               used={calcTrafficUsed(net_out_transfer, net_in_transfer, traffic_limit_type)}
               limit={traffic_limit}
@@ -121,7 +124,7 @@ export default function ServerCardInline({ now, serverInfo }: { now: number; ser
               limitType={traffic_limit_type}
             />
           )}
-          {parsedData?.planDataMod && <PlanInfo parsedData={parsedData} />}
+          {!isGuestMasked && parsedData?.planDataMod && <PlanInfo parsedData={parsedData} />}
         </div>
       </Card>
     </section>
@@ -141,12 +144,12 @@ export default function ServerCardInline({ now, serverInfo }: { now: number; ser
           {showFlag ? <ServerFlag country_code={country_code} /> : null}
         </div>
         <div className="relative flex flex-col">
-          <p className={cn("break-normal font-bold w-28 tracking-tight", showFlag ? "text-xs" : "text-sm")}>{name}</p>
-          {parsedData?.billingDataMod && <BillingInfo parsedData={parsedData} />}
+          <p className={cn("break-normal font-bold w-28 tracking-tight", showFlag ? "text-xs" : "text-sm")}>{displayName}</p>
+          {!isGuestMasked && parsedData?.billingDataMod && <BillingInfo parsedData={parsedData} />}
         </div>
       </section>
       <Separator orientation="vertical" className="h-8 ml-3 lg:ml-1 mr-3" />
-      {parsedData?.planDataMod && <PlanInfo parsedData={parsedData} />}
+      {!isGuestMasked && parsedData?.planDataMod && <PlanInfo parsedData={parsedData} />}
     </Card>
   )
 }
