@@ -55,9 +55,11 @@ function Header() {
     document.getElementsByTagName("head")[0].appendChild(link)
   }, [customLogo])
 
-  // useEffect(() => {
-  //   document.title = siteName || "哪吒监控 Nezha Monitoring"
-  // }, [siteName])
+  useEffect(() => {
+    if (siteName) {
+      document.title = siteName
+    }
+  }, [siteName])
 
   const handleBackgroundToggle = () => {
     if (window.CustomBackgroundImage) {
@@ -94,7 +96,7 @@ function Header() {
               className="relative m-0! border-2 border-transparent h-6 w-6 object-cover object-top p-0!"
             />
           </div>
-          {isLoading ? <Skeleton className="h-6 w-20 rounded-[5px] bg-muted-foreground/10 animate-none" /> : siteName || "NEZHA"}
+          {isLoading ? <Skeleton className="h-6 w-20 rounded-[5px] bg-muted-foreground/10 animate-none" /> : siteName || "Komari Monitor"}
           <Separator orientation="vertical" className="mx-2 hidden h-4 w-[1px] md:block" />
           <p className="hidden text-sm font-medium opacity-40 md:block">{customDesc}</p>
         </section>
@@ -158,7 +160,17 @@ function Links() {
   // @ts-expect-error CustomLinks is a global variable
   const customLinks = window.CustomLinks as string
 
-  const links: links[] | null = customLinks ? JSON.parse(customLinks) : null
+  let links: links[] | null = null
+  if (customLinks) {
+    try {
+      const parsed = JSON.parse(customLinks)
+      if (Array.isArray(parsed)) {
+        links = parsed.filter((item): item is links => Boolean(item && typeof item.link === "string" && typeof item.name === "string"))
+      }
+    } catch {
+      console.warn("CustomLinks JSON 格式无效，已忽略")
+    }
+  }
 
   if (!links) return null
 

@@ -15,8 +15,11 @@ export const WebSocketProvider: React.FC<WebSocketProviderProps> = ({ url, child
   const [connected, setConnected] = useState(false)
   const [needReconnect, setNeedReconnect] = useState(false)
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const inFlightRef = useRef(false)
 
   const getData = () => {
+    if (inFlightRef.current) return Promise.resolve()
+    inFlightRef.current = true
     const rpc2 = SharedClient()
     return rpc2
       .call("common:getNodesLatestStatus")
@@ -32,6 +35,9 @@ export const WebSocketProvider: React.FC<WebSocketProviderProps> = ({ url, child
         // 单次失败不影响后续轮询;不向上抛出避免变成未处理的 Promise rejection
         console.warn("getNodesLatestStatus 失败,等待下一轮:", err?.message || err)
       })
+      .finally(() => {
+        inFlightRef.current = false
+      })
   }
 
   useEffect(() => {
@@ -41,10 +47,19 @@ export const WebSocketProvider: React.FC<WebSocketProviderProps> = ({ url, child
     })
 
     intervalRef.current = setInterval(() => {
+      if (document.visibilityState === "hidden") return
       getData()
     }, 2000)
 
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        getData()
+      }
+    }
+    document.addEventListener("visibilitychange", handleVisibilityChange)
+
     return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange)
       if (intervalRef.current) {
         clearInterval(intervalRef.current)
         intervalRef.current = null

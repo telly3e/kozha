@@ -1,6 +1,7 @@
 import { CircleDollarSign, Heart, HelpCircle, RefreshCw, X } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 
+import { GlideSelect } from "@/components/ui/glide-select"
 import { formatBytes } from "@/lib/format"
 import { ASSET_COLORS, resolveThemeColor } from "@/lib/theme-colors"
 import {
@@ -23,7 +24,7 @@ type AssetSummaryWidgetProps = {
 type BillingData = NonNullable<NonNullable<ReturnType<typeof parsePublicNote>>["billingDataMod"]>
 type FormattedServer = ReturnType<typeof formatNezhaInfo>
 type ExchangeRates = Record<string, number>
-type AssetSort = "weight_asc" | "weight_desc" | "price_asc" | "price_desc"
+type AssetSort = "remaining_desc" | "remaining_asc" | "price_desc" | "price_asc"
 
 type AssetItem = {
   id: number
@@ -279,14 +280,47 @@ function buildAssetItem(now: number, server: NezhaServer, rates: ExchangeRates):
   }
 }
 
+function getSortableRemainingValue(item: AssetItem): number | null {
+  if (item.isFree || item.sourceAmount === null || item.sourceAmount <= 0) {
+    return null
+  }
+  return item.remainingCny ?? item.priceCny
+}
+
+function getSortablePriceValue(item: AssetItem): number | null {
+  if (item.isFree || item.sourceAmount === null || item.sourceAmount <= 0) {
+    return null
+  }
+  return item.priceCny
+}
+
+function compareNullableNumber(aVal: number | null, bVal: number | null, direction: "asc" | "desc", fallback: number): number {
+  if (aVal === null && bVal === null) return fallback
+  if (aVal === null) return 1
+  if (bVal === null) return -1
+  if (aVal === bVal) return fallback
+  return direction === "asc" ? aVal - bVal : bVal - aVal
+}
+
 function sortAssetItems(items: AssetItem[], sortBy: AssetSort) {
   return [...items].sort((a, b) => {
-    if (sortBy === "weight_asc") return a.displayIndex - b.displayIndex
-    if (sortBy === "weight_desc") return b.displayIndex - a.displayIndex
+    const fallback = a.displayIndex - b.displayIndex
 
-    const aPrice = a.priceCny ?? Number.MAX_SAFE_INTEGER
-    const bPrice = b.priceCny ?? Number.MAX_SAFE_INTEGER
-    return sortBy === "price_asc" ? aPrice - bPrice : bPrice - aPrice
+    if (sortBy === "remaining_desc" || sortBy === "remaining_asc") {
+      return compareNullableNumber(
+        getSortableRemainingValue(a),
+        getSortableRemainingValue(b),
+        sortBy === "remaining_asc" ? "asc" : "desc",
+        fallback,
+      )
+    }
+
+    return compareNullableNumber(
+      getSortablePriceValue(a),
+      getSortablePriceValue(b),
+      sortBy === "price_asc" ? "asc" : "desc",
+      fallback,
+    )
   })
 }
 
@@ -353,7 +387,11 @@ export default function AssetSummaryWidget({ now, servers }: AssetSummaryWidgetP
   const [open, setOpen] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)
   const [targetCurrency, setTargetCurrency] = useState(getInitialCurrency)
-  const [sortBy, setSortBy] = useState<AssetSort>((localStorage.getItem("asset_card_sort") as AssetSort) || "weight_asc")
+  const [sortBy, setSortBy] = useState<AssetSort>(() => {
+    const saved = localStorage.getItem("asset_card_sort")
+    const valid: AssetSort[] = ["remaining_desc", "remaining_asc", "price_desc", "price_asc"]
+    return saved && valid.includes(saved as AssetSort) ? (saved as AssetSort) : "remaining_desc"
+  })
   const [excludeFree, setExcludeFree] = useState(localStorage.getItem("asset_card_exclude_free") !== "false")
   const [tradeItem, setTradeItem] = useState<AssetItem | null>(null)
   const [tradeAmount, setTradeAmount] = useState("")
@@ -516,31 +554,48 @@ export default function AssetSummaryWidget({ now, servers }: AssetSummaryWidgetP
             ))}
           </div>
 
-          <div className="flex items-center justify-between gap-2 border-t border-border pt-2">
-            <div className="flex gap-2">
-              <select
-                className="h-7 rounded border border-border bg-card px-1.5 text-[11px] outline-none"
+          <div className="flex items-center justify-between gap-1.5 border-t border-border pt-2.5">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <GlideSelect
                 value={targetCurrency}
-                onChange={(event) => persistCurrency(event.target.value)}
-              >
-                {DISPLAY_CURRENCIES.map((currency) => (
-                  <option key={currency} value={currency}>
-                    {currency} ({CURRENCY_SYMBOLS[currency]})
-                  </option>
-                ))}
-              </select>
-              <select
-                className="h-7 rounded border border-border bg-card px-1.5 text-[11px] outline-none"
+                onValueChange={persistCurrency}
+                ariaLabel="选择显示币种"
+                placement="top"
+                options={DISPLAY_CURRENCIES.map((currency) => ({
+                  value: currency,
+                  label: `${currency} (${CURRENCY_SYMBOLS[currency]})`,
+                }))}
+                triggerContent={<span>{targetCurrency} ({CURRENCY_SYMBOLS[targetCurrency]})</span>}
+                triggerClassName="h-7 rounded-lg border border-border/70 bg-muted/50 px-2 text-[11px] font-medium hover:bg-muted/80"
+                menuClassName="min-w-[110px]"
+              />
+              <GlideSelect
                 value={sortBy}
-                onChange={(event) => persistSort(event.target.value as AssetSort)}
-              >
-                <option value="weight_asc">权重 正序</option>
-                <option value="weight_desc">权重 倒序</option>
-                <option value="price_asc">价格 正序</option>
-                <option value="price_desc">价格 倒序</option>
-              </select>
+                onValueChange={(value) => persistSort(value as AssetSort)}
+                ariaLabel="选择资产排序"
+                placement="top"
+                options={[
+                  { value: "remaining_desc", label: "剩余价值 倒序" },
+                  { value: "remaining_asc", label: "剩余价值 正序" },
+                  { value: "price_desc", label: "原价 倒序" },
+                  { value: "price_asc", label: "原价 正序" },
+                ]}
+                triggerContent={
+                  <span>
+                    {sortBy === "remaining_desc"
+                      ? "剩余价值 倒序"
+                      : sortBy === "remaining_asc"
+                        ? "剩余价值 正序"
+                        : sortBy === "price_desc"
+                          ? "原价 倒序"
+                          : "原价 正序"}
+                  </span>
+                }
+                triggerClassName="h-7 rounded-lg border border-border/70 bg-muted/50 px-2 text-[11px] font-medium hover:bg-muted/80"
+                menuClassName="min-w-[126px]"
+              />
             </div>
-            <div className="flex gap-1">
+            <div className="flex shrink-0 items-center gap-0.5">
               <button
                 type="button"
                 aria-label="切换免费资产"

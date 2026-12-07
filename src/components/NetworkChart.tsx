@@ -92,6 +92,21 @@ const BASE_TIME_OPTIONS: TimeOption[] = [
   { hours: 720, label: "30d" },
 ]
 
+const calculateWeightedAverageDelay = (points: Array<{ avg_delay: number | null; sample_count?: number | null }>): number | null => {
+  let weightedDelay = 0
+  let sampleCount = 0
+
+  for (const point of points) {
+    if (typeof point.avg_delay !== "number" || !Number.isFinite(point.avg_delay)) continue
+
+    const count = typeof point.sample_count === "number" && Number.isFinite(point.sample_count) && point.sample_count > 0 ? point.sample_count : 1
+    weightedDelay += point.avg_delay * count
+    sampleCount += count
+  }
+
+  return sampleCount > 0 ? weightedDelay / sampleCount : null
+}
+
 const formatRetentionLabel = (hours: number): string => {
   if (hours % 24 === 0) return `${hours / 24}d`
   if (hours > 24) return `${Math.floor(hours / 24)}d${hours % 24}h`
@@ -281,7 +296,7 @@ export const NetworkChartClient = React.memo(function NetworkChart({
     () =>
       chartDataKey.map((key) => {
         const monitorData = chartData[key]
-        const lastDelay = [...monitorData].reverse().find((item) => typeof item.avg_delay === "number")?.avg_delay
+        const averageDelay = calculateWeightedAverageDelay(monitorData)
 
         // Metric API 的 packet_loss 是按采样桶聚合的，使用桶内样本数加权。
         const packetLossStats = monitorData.reduce(
@@ -306,7 +321,7 @@ export const NetworkChartClient = React.memo(function NetworkChart({
           >
             <span className="whitespace-nowrap text-xs text-muted-foreground">{key}</span>
             <div className="flex flex-col gap-0.5">
-              <span className="text-md font-bold leading-none sm:text-lg">{typeof lastDelay === "number" ? `${lastDelay.toFixed(2)}ms` : "--"}</span>
+              <span className="text-md font-bold leading-none sm:text-lg">{typeof averageDelay === "number" ? `${averageDelay.toFixed(2)}ms` : "--"}</span>
               {avgPacketLoss !== null && <span className="text-xs text-muted-foreground">{avgPacketLoss.toFixed(2)}% avg loss</span>}
             </div>
           </button>
@@ -330,6 +345,7 @@ export const NetworkChartClient = React.memo(function NetworkChart({
           fill="hsl(45, 100%, 60%)"
           fillOpacity={0.3}
           yAxisId="packet-loss"
+          connectNulls={false}
         />,
         <Line
           key="delay-line"
@@ -453,7 +469,10 @@ export const NetworkChartClient = React.memo(function NetworkChart({
 
       // Special handling for single chart selection
       if (activeCharts.length === 1) {
-        if (point.avg_delay === null || point.avg_delay === undefined) return smoothed
+        if (point.avg_delay === null || point.avg_delay === undefined) {
+          delete ewmaHistory.avg_delay
+          return smoothed
+        }
 
         // Process avg_delay for single chart
         const values = window.map((w) => w.avg_delay as number).filter((v) => v !== undefined && v !== null)
@@ -474,7 +493,10 @@ export const NetworkChartClient = React.memo(function NetworkChart({
         const keysToProcess = activeCharts.length > 0 ? activeCharts : chartDataKey
 
         keysToProcess.forEach((key) => {
-          if (point[key] === null || point[key] === undefined) return
+          if (point[key] === null || point[key] === undefined) {
+            delete ewmaHistory[key]
+            return
+          }
 
           const values = window.map((w) => w[key]).filter((v) => v !== undefined && v !== null) as number[]
 
@@ -547,35 +569,22 @@ export const NetworkChartClient = React.memo(function NetworkChart({
               <CartesianGrid vertical={false} />
               <XAxis
                 dataKey="created_at"
+                type="number"
+                scale="time"
+                domain={["dataMin", "dataMax"]}
                 tickLine={true}
                 tickSize={3}
                 axisLine={false}
                 tickMargin={8}
-                minTickGap={80}
-                ticks={processedData
-                  .filter((item, index, array) => {
-                    if (array.length < 6) {
-                      return index === 0 || index === array.length - 1
-                    }
-
-                    // 计算数据的总时间跨度（毫秒）
-                    const timeSpan = array[array.length - 1].created_at - array[0].created_at
-                    const hours = timeSpan / (1000 * 60 * 60)
-
-                    // 根据时间跨度调整显示间隔
-                    if (hours <= 12) {
-                      // 12小时内，每60分钟显示一个刻度
-                      return index === 0 || index === array.length - 1 || new Date(item.created_at).getMinutes() % 60 === 0
-                    }
-                    // 超过12小时，每2小时显示一个刻度
-                    const date = new Date(item.created_at)
-                    return date.getMinutes() === 0 && date.getHours() % 2 === 0
-                  })
-                  .map((item) => item.created_at)}
+                minTickGap={60}
+                tickCount={7}
                 tickFormatter={(value) => {
                   const date = new Date(value)
-                  const minutes = date.getMinutes()
-                  return minutes === 0 ? `${date.getHours()}:00` : `${date.getHours()}:${minutes}`
+                  const pad = (n: number) => String(n).padStart(2, "0")
+                  if (hours > 24) {
+                    return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+                  }
+                  return `${pad(date.getHours())}:${pad(date.getMinutes())}`
                 }}
               />
               <YAxis yAxisId="delay" tickLine={false} axisLine={false} tickMargin={15} minTickGap={20} tickFormatter={(value) => `${value}ms`} />
@@ -597,7 +606,8 @@ export const NetworkChartClient = React.memo(function NetworkChart({
                     indicator={"line"}
                     labelKey="created_at"
                     labelFormatter={(_, payload) => {
-                      return formatTime(payload[0].payload.created_at)
+                      const ts = payload?.[0]?.payload?.created_at
+                      return ts ? formatTime(ts) : ""
                     }}
                     formatter={(value, name) => {
                       let formattedValue: string
@@ -673,6 +683,7 @@ const filterMonitorData = (monitorData: MonitorResponse, hours: number): Monitor
         const created_at: number[] = []
         const avg_delay: Array<number | null> = []
         const packet_loss: Array<number | null> | undefined = item.packet_loss ? [] : undefined
+        const sample_count: Array<number | null> | undefined = item.sample_count ? [] : undefined
 
         item.created_at.forEach((time, index) => {
           if (time < cutoff) return
@@ -680,6 +691,7 @@ const filterMonitorData = (monitorData: MonitorResponse, hours: number): Monitor
           created_at.push(time)
           avg_delay.push(item.avg_delay[index])
           packet_loss?.push(item.packet_loss?.[index] ?? null)
+          sample_count?.push(item.sample_count?.[index] ?? null)
         })
 
         return {
@@ -687,6 +699,7 @@ const filterMonitorData = (monitorData: MonitorResponse, hours: number): Monitor
           created_at,
           avg_delay,
           packet_loss,
+          sample_count,
         }
       })
       .filter((item) => item.created_at.length > 0),

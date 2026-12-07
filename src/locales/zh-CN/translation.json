@@ -77,7 +77,12 @@
     "mem": "内存",
     "swap": "虚拟内存",
     "upload": "上传",
-    "download": "下载"
+    "download": "下载",
+    "cpuSteal": "CPU Steal（宿主机抢占）",
+    "cpuStealAvg": "均值",
+    "cpuStealMax": "峰值",
+    "cpuStealSamples": "样本数",
+    "cpuStealNoData": "暂无 CPU Steal 采样数据（首次采样需等待 2 分钟，且 Agent 需开启远程执行）"
   },
   "footer": {
     "themeBy": "主题-"
@@ -134,5 +139,35 @@
   "ToggleLightMode": "切换亮色模式",
   "ToggleDarkMode": "切换暗色模式",
   "ToggleSystemMode": "切换系统模式",
-  "Home": "首页"
+  "Home": "首页",
+  "toolbar": {
+    "all": "全部",
+    "toggleMap": "显示/隐藏全球地图",
+    "toggleServices": "显示/隐藏服务监控",
+    "toggleInline": "切换行内/卡片布局",
+    "region": "地区",
+    "clearRegion": "清除地区筛选",
+    "sort": "排序",
+    "sortBy": "排序方式",
+    "sortOrder": "排序顺序",
+    "chooseType": "选择排序项",
+    "chooseOrder": "选择顺序",
+    "sortTypes": {
+      "default": "默认",
+      "name": "名称",
+      "uptime": "运行时间",
+      "system": "系统",
+      "cpu": "CPU",
+      "mem": "内存",
+      "disk": "磁盘",
+      "up": "上传速率",
+      "down": "下载速率",
+      "up total": "总上传",
+      "down total": "总下载"
+    },
+    "sortOrders": {
+      "asc": "升序",
+      "desc": "降序"
+    }
+  }
 }

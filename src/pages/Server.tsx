@@ -8,10 +8,10 @@ import ServerOverview from "@/components/ServerOverview"
 import { ServiceTracker } from "@/components/ServiceTracker"
 import VisitorCapsuleBar from "@/components/VisitorCapsuleBar"
 import { Loader } from "@/components/loading/Loader"
+import { GlideSelect } from "@/components/ui/glide-select"
 import { Label } from "@/components/ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { SORT_ORDERS, SORT_TYPES } from "@/context/sort-context"
+import { SORT_ORDERS, SORT_TYPES, SortOrder, SortType } from "@/context/sort-context"
 import { useSort } from "@/hooks/use-sort"
 import { useStatus } from "@/hooks/use-status"
 import { useWebSocketContext } from "@/hooks/use-websocket-context"
@@ -20,7 +20,7 @@ import { ALL_REGIONS, canShowRegionFlag, getRegionOptions, getServerRegionCode }
 import { cn, formatNezhaInfo } from "@/lib/utils"
 import { NezhaWebsocketResponse } from "@/types/nezha-api"
 import { ServerGroup } from "@/types/nezha-api"
-import { ArrowDownIcon, ArrowUpIcon, ArrowsUpDownIcon, ChartBarSquareIcon, MapIcon, MapPinIcon, ViewColumnsIcon } from "@heroicons/react/20/solid"
+import { ArrowDownIcon, ArrowUpIcon, ArrowsUpDownIcon, ChartBarSquareIcon, MapIcon, MapPinIcon, ViewColumnsIcon, XMarkIcon } from "@heroicons/react/20/solid"
 import { useQuery } from "@tanstack/react-query"
 import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -39,11 +39,9 @@ export default function Servers() {
   const [inline, setInline] = useState<string>("0")
   const containerRef = useRef<HTMLDivElement>(null)
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false)
-  const [regionOpen, setRegionOpen] = useState<boolean>(false)
   const [currentGroup, setCurrentGroup] = useState<string>("All")
   const [currentRegion, setCurrentRegion] = useState<string>(ALL_REGIONS)
 
-  const customBackgroundImage = (window.CustomBackgroundImage as string) !== "" ? window.CustomBackgroundImage : undefined
   const themeSettings = window as unknown as Record<string, unknown>
   const canShowServicesControl = themeSettings.ForceShowServices === true
   const showVisitorCapsule = themeSettings.ShowVisitorCapsule === true
@@ -118,18 +116,6 @@ export default function Servers() {
     restoreScrollPosition()
   }, [])
 
-  useEffect(() => {
-    const originalOverflow = document.body.style.overflow
-
-    if (regionOpen) {
-      document.body.style.overflow = "hidden"
-    }
-
-    return () => {
-      document.body.style.overflow = originalOverflow
-    }
-  }, [regionOpen])
-
   const nezhaWsData = lastMessage ? (JSON.parse(lastMessage.data) as NezhaWebsocketResponse) : null
 
   const groupTabs = [
@@ -171,16 +157,19 @@ export default function Servers() {
   const regionOptions = getRegionOptions(groupFilteredServers, regionLocale)
   const activeRegion = regionOptions.some((region) => region.code === currentRegion) ? currentRegion : ALL_REGIONS
   const selectedRegion = regionOptions.find((region) => region.code === activeRegion) || regionOptions[0]
-  const getRegionCodeLabel = (region?: { code: string; name: string }) => {
-    if (!region || region.code === ALL_REGIONS) return regionLocale === "zh" ? "地区" : "Region"
-
-    return region.code.toUpperCase()
+  const formatGroupLabel = (group: string) => (group === "All" ? t("toolbar.all", "全部") : group)
+  const getRegionTriggerLabel = (region?: { code: string; name: string }) => {
+    if (!region || region.code === ALL_REGIONS) return t("toolbar.region", regionLocale === "zh" ? "地区" : "Region")
+    return region.name || region.code.toUpperCase()
   }
   const getRegionMenuLabel = (region?: { code: string; name: string }) => {
     if (!region || region.code === ALL_REGIONS) return regionLocale === "zh" ? "所有地区" : "All Regions"
-
-    return region.code.toUpperCase()
+    return region.name || region.code.toUpperCase()
   }
+  const isRegionFiltered = activeRegion !== ALL_REGIONS
+  const isSortActive = sortType !== "default"
+  const getSortTypeLabel = (type: string) => t(`toolbar.sortTypes.${type}`, type)
+  const getSortOrderLabel = (order: string) => t(`toolbar.sortOrders.${order}`, order)
   const regionFilteredServers =
     activeRegion === ALL_REGIONS ? groupFilteredServers : groupFilteredServers.filter((server) => getServerRegionCode(server) === activeRegion)
   let filteredServers = regionFilteredServers
@@ -283,203 +272,215 @@ export default function Servers() {
       />
       {showVisitorCapsule && <VisitorCapsuleBar />}
       {showAssetCard && <AssetSummaryWidget now={nezhaWsData.now} servers={regionFilteredServers} />}
-      <div className="flex mt-6 flex-wrap items-center gap-2 server-overview-controls">
-        <section className="contents">
+      <div className="mt-6 flex flex-wrap items-center gap-2 server-overview-controls">
+        {/* 左侧视图开关组合胶囊 */}
+        <div className="inline-flex h-9 shrink-0 items-center gap-0.5 rounded-full border border-black/[0.06] bg-white/75 p-[3px] shadow-sm backdrop-blur-md dark:border-white/[0.08] dark:bg-stone-900/65">
           <button
+            type="button"
+            title={t("toolbar.toggleMap", "显示/隐藏全球地图")}
+            aria-label={t("toolbar.toggleMap", "显示/隐藏全球地图")}
             onClick={() => {
               setShowMap(showMap === "0" ? "1" : "0")
               localStorage.setItem("showMap", showMap === "0" ? "1" : "0")
             }}
             className={cn(
-              "rounded-[50px] bg-white dark:bg-stone-800 cursor-pointer p-[10px] transition-all border dark:border-none border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-700 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]",
-              {
-                "shadow-[inset_0_1px_0_rgba(0,0,0,0.2)] !bg-blue-600 hover:!bg-blue-600 border-blue-600 dark:border-blue-600": showMap === "1",
-                "text-white": showMap === "1",
-              },
-              {
-                "bg-opacity-70 dark:bg-opacity-70": customBackgroundImage,
-              },
+              "flex h-[28px] w-[28px] cursor-pointer items-center justify-center rounded-full transition-all",
+              showMap === "1"
+                ? "bg-stone-900 text-white shadow-sm dark:bg-white dark:text-stone-900"
+                : "text-stone-600 hover:bg-black/[0.05] hover:text-stone-900 dark:text-stone-300 dark:hover:bg-white/[0.08] dark:hover:text-white",
             )}
           >
-            <MapIcon
-              className={cn("size-[13px]", {
-                "text-white": showMap === "1",
-              })}
-            />
+            <MapIcon className="size-[14px]" />
           </button>
           {canShowServicesControl && (
             <button
+              type="button"
+              title={t("toolbar.toggleServices", "显示/隐藏服务监控")}
+              aria-label={t("toolbar.toggleServices", "显示/隐藏服务监控")}
               onClick={() => {
                 setShowServices(showServices === "0" ? "1" : "0")
                 localStorage.setItem("showServices", showServices === "0" ? "1" : "0")
               }}
               className={cn(
-                "rounded-[50px] bg-white dark:bg-stone-800 cursor-pointer p-[10px] transition-all border dark:border-none border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-700 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]",
-                {
-                  "shadow-[inset_0_1px_0_rgba(0,0,0,0.2)] !bg-blue-600 hover:!bg-blue-600 border-blue-600 dark:border-blue-600": showServices === "1",
-                  "text-white": showServices === "1",
-                },
-                {
-                  "bg-opacity-70 dark:bg-opacity-70": customBackgroundImage,
-                },
+                "flex h-[28px] w-[28px] cursor-pointer items-center justify-center rounded-full transition-all",
+                showServices === "1"
+                  ? "bg-stone-900 text-white shadow-sm dark:bg-white dark:text-stone-900"
+                  : "text-stone-600 hover:bg-black/[0.05] hover:text-stone-900 dark:text-stone-300 dark:hover:bg-white/[0.08] dark:hover:text-white",
               )}
             >
-              <ChartBarSquareIcon
-                className={cn("size-[13px]", {
-                  "text-white": showServices === "1",
-                })}
-              />
+              <ChartBarSquareIcon className="size-[14px]" />
             </button>
           )}
           <button
+            type="button"
+            title={t("toolbar.toggleInline", "切换行内/卡片布局")}
+            aria-label={t("toolbar.toggleInline", "切换行内/卡片布局")}
             onClick={() => {
               setInline(inline === "0" ? "1" : "0")
               localStorage.setItem("inline", inline === "0" ? "1" : "0")
             }}
             className={cn(
-              "rounded-[50px] bg-white dark:bg-stone-800 cursor-pointer p-[10px] transition-all border dark:border-none border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-700 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]",
-              {
-                "shadow-[inset_0_1px_0_rgba(0,0,0,0.2)] !bg-blue-600 hover:!bg-blue-600 border-blue-600 dark:border-blue-600": inline === "1",
-                "text-white": inline === "1",
-              },
-              {
-                "bg-opacity-70 dark:bg-opacity-70": customBackgroundImage,
-              },
+              "flex h-[28px] w-[28px] cursor-pointer items-center justify-center rounded-full transition-all",
+              inline === "1"
+                ? "bg-stone-900 text-white shadow-sm dark:bg-white dark:text-stone-900"
+                : "text-stone-600 hover:bg-black/[0.05] hover:text-stone-900 dark:text-stone-300 dark:hover:bg-white/[0.08] dark:hover:text-white",
             )}
           >
-            <ViewColumnsIcon
-              className={cn("size-[13px]", {
-                "text-white": inline === "1",
-              })}
-            />
+            <ViewColumnsIcon className="size-[14px]" />
           </button>
-          {groupTabs.length > 1 && (
-            <div className="z-50 flex flex-col items-start rounded-[50px] sm:hidden">
-              <div
-                className={cn("flex items-center gap-1 rounded-[50px] bg-stone-100 p-[3px] dark:bg-stone-800", {
-                  "bg-stone-100/70 dark:bg-stone-800/70": customBackgroundImage,
-                })}
-              >
-                <Select value={currentGroup} onValueChange={handleTagChange}>
-                  <SelectTrigger className="relative h-[35px] w-auto min-w-[62px] max-w-[min(22rem,calc(100vw-2rem))] shrink-0 justify-center gap-1.5 rounded-3xl border-0 bg-white px-2.5 py-0 pr-7 text-[13px] font-[600] leading-[1.25] text-black ring-0 ring-offset-0 transition-colors focus:outline-none focus:ring-0 focus:ring-offset-0 focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 dark:bg-stone-700 dark:text-white [&>span]:!flex [&>span]:min-w-0 [&>span]:items-center [&>span]:justify-center [&>span]:overflow-hidden [&>span]:whitespace-nowrap [&>svg]:absolute [&>svg]:right-2.5 [&>svg]:ml-0 [&>svg]:size-3 [&>svg]:shrink-0">
-                    <span>
-                      <span className="min-w-0 truncate whitespace-nowrap text-center tracking-wide leading-[1.25]">{currentGroup}</span>
-                    </span>
-                  </SelectTrigger>
-                  <SelectContent className="max-h-[320px] w-max min-w-[62px] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-lg">
-                    {groupTabs.map((group) => (
-                      <SelectItem key={group} value={group} className="text-xs [&>span:last-child]:block [&>span:last-child]:w-full">
-                        <span className="grid w-full grid-cols-[minmax(0,1fr)] items-center">
-                          <span className="min-w-0 truncate tracking-wide">{group}</span>
-                        </span>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-          )}
-          <div className="hidden sm:block">
-            <GroupSwitch tabs={groupTabs} currentTab={currentGroup} setCurrentTab={handleTagChange} />
+        </div>
+
+        {/* 移动端分组下拉（Glide Select） */}
+        {groupTabs.length > 1 && (
+          <div className="z-30 sm:hidden">
+            <GlideSelect
+              value={currentGroup}
+              onValueChange={handleTagChange}
+              ariaLabel={t("toolbar.all", "分组")}
+              options={groupTabs.map((group) => ({
+                value: group,
+                label: formatGroupLabel(group),
+              }))}
+              triggerContent={<span className="min-w-0 truncate leading-none">{formatGroupLabel(currentGroup)}</span>}
+              triggerClassName="h-9 min-w-[76px] max-w-[min(16rem,calc(100vw-2rem))] rounded-full border border-black/[0.06] bg-white/75 px-3.5 text-[13px] font-medium text-stone-800 shadow-sm backdrop-blur-md hover:bg-white/90 dark:border-white/[0.08] dark:bg-stone-900/65 dark:text-stone-100 dark:hover:bg-stone-800/80"
+            />
           </div>
-          {regionOptions.length > 1 && (
-            <div className="z-50 flex flex-col items-start rounded-[50px]">
-              <div
-                className={cn("flex items-center gap-1 rounded-[50px] bg-stone-100 p-[3px] dark:bg-stone-800", {
-                  "bg-stone-100/70 dark:bg-stone-800/70": customBackgroundImage,
-                })}
-              >
-                <Select value={activeRegion} open={regionOpen} onOpenChange={setRegionOpen} onValueChange={handleRegionChange}>
-                  <SelectTrigger className="relative h-[35px] w-auto min-w-[100px] max-w-[min(22rem,calc(100vw-2rem))] shrink-0 justify-center gap-1.5 rounded-3xl border-0 bg-white px-2.5 py-0 pr-7 text-[13px] font-[600] leading-[1.25] text-black shadow-none ring-0 ring-offset-0 transition-colors focus:outline-none focus:ring-0 focus:ring-offset-0 focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 dark:bg-stone-700 dark:text-white [&>span]:!flex [&>span]:min-w-0 [&>span]:items-center [&>span]:justify-center [&>span]:gap-1.5 [&>span]:overflow-hidden [&>span]:whitespace-nowrap [&>svg]:absolute [&>svg]:right-2.5 [&>svg]:ml-0 [&>svg]:size-3 [&>svg]:shrink-0">
-                    <span>
-                      <MapPinIcon className="size-[13px] shrink-0 text-stone-300 dark:text-stone-300" />
-                      {canShowRegionFlag(activeRegion) && (
-                        <span className="flex h-4 w-5 shrink-0 items-center justify-center">
-                          <ServerFlag country_code={activeRegion} className="text-[14px] leading-none" />
-                        </span>
-                      )}
-                      <span className="min-w-0 truncate whitespace-nowrap text-center tracking-wide leading-[1.25]">{getRegionCodeLabel(selectedRegion)}</span>
-                    </span>
-                  </SelectTrigger>
-                  <SelectContent className="max-h-[320px] w-max min-w-[100px] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-lg">
-                    {regionOptions.map((region) => (
-                      <SelectItem key={region.code} value={region.code} className="text-xs [&>span:last-child]:block [&>span:last-child]:w-full">
-                        {region.code === ALL_REGIONS ? (
-                          <span className="grid w-full grid-cols-[minmax(0,1fr)_36px] items-center gap-x-3">
-                            <span className="min-w-0 truncate tracking-wide">{getRegionMenuLabel(region)}</span>
-                            <span className="w-9 justify-self-end text-right text-[10px] tabular-nums text-muted-foreground">{region.count}</span>
-                          </span>
-                        ) : (
-                          <span className="grid w-full grid-cols-[20px_minmax(0,1fr)_36px] items-center gap-x-3">
-                            <span className="flex h-4 w-5 shrink-0 items-center justify-center">
-                              {canShowRegionFlag(region.code) && <ServerFlag country_code={region.code} className="text-[14px] leading-none" />}
-                            </span>
-                            <span className="min-w-0 truncate tracking-wide">{getRegionMenuLabel(region)}</span>
-                            <span className="w-9 justify-self-end text-right text-[10px] tabular-nums text-muted-foreground">{region.count}</span>
-                          </span>
-                        )}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+        )}
+
+        {/* 桌面端分组橡胶滑动胶囊（Rubber Segment） */}
+        {groupTabs.length > 1 && (
+          <div className="hidden max-w-full min-w-0 sm:block">
+            <GroupSwitch tabs={groupTabs} currentTab={currentGroup} setCurrentTab={handleTagChange} formatLabel={formatGroupLabel} />
+          </div>
+        )}
+
+        {/* 地区筛选胶囊（Glide Select + 选中高亮 + 一键清除） */}
+        {regionOptions.length > 1 && (
+          <div className="z-30 inline-flex items-center">
+            <div
+              className={cn(
+                "inline-flex h-9 items-center rounded-full border shadow-sm backdrop-blur-md transition-colors",
+                isRegionFiltered
+                  ? "border-black/15 bg-white text-stone-950 dark:border-white/20 dark:bg-stone-800 dark:text-white"
+                  : "border-black/[0.06] bg-white/75 text-stone-700 hover:bg-white/90 dark:border-white/[0.08] dark:bg-stone-900/65 dark:text-stone-200 dark:hover:bg-stone-800/80",
+              )}
+            >
+              <GlideSelect
+                value={activeRegion}
+                onValueChange={handleRegionChange}
+                ariaLabel={t("toolbar.region", "地区")}
+                options={regionOptions.map((region) => ({
+                  value: region.code,
+                  label: getRegionMenuLabel(region),
+                  icon:
+                    region.code !== ALL_REGIONS && canShowRegionFlag(region.code) ? (
+                      <ServerFlag country_code={region.code} className="text-[14px] leading-none" />
+                    ) : undefined,
+                  meta: region.count,
+                }))}
+                triggerContent={
+                  <>
+                    {canShowRegionFlag(activeRegion) ? (
+                      <span className="flex h-4 w-4 shrink-0 items-center justify-center">
+                        <ServerFlag country_code={activeRegion} className="text-[14px] leading-none" />
+                      </span>
+                    ) : (
+                      <MapPinIcon className="size-[14px] shrink-0 text-stone-500 dark:text-stone-400" />
+                    )}
+                    <span className="min-w-0 truncate leading-none">{getRegionTriggerLabel(selectedRegion)}</span>
+                  </>
+                }
+                triggerClassName={cn(
+                  "h-full max-w-[min(14rem,calc(100vw-4rem))] rounded-full bg-transparent px-3 text-[13px] font-medium text-inherit",
+                  isRegionFiltered ? "pr-2" : "pr-2.5",
+                )}
+                menuClassName="min-w-[164px]"
+              />
+              {isRegionFiltered && (
+                <button
+                  type="button"
+                  title={t("toolbar.clearRegion", "清除地区筛选")}
+                  aria-label={t("toolbar.clearRegion", "清除地区筛选")}
+                  onClick={() => handleRegionChange(ALL_REGIONS)}
+                  className="mr-1.5 flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-full text-stone-500 transition-colors hover:bg-stone-900/10 hover:text-stone-900 dark:text-stone-400 dark:hover:bg-white/15 dark:hover:text-white"
+                >
+                  <XMarkIcon className="size-3.5" />
+                </button>
+              )}
             </div>
-          )}
-        </section>
+          </div>
+        )}
+
+        {/* 排序胶囊按钮 */}
         <Popover onOpenChange={setSettingsOpen}>
           <PopoverTrigger asChild>
             <button
+              type="button"
               className={cn(
-                "rounded-[50px] flex items-center gap-1 dark:text-white border dark:border-none text-black cursor-pointer dark:[text-shadow:_0_1px_0_rgb(0_0_0_/_20%)] dark:bg-stone-800 bg-white  p-[10px] transition-all shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]  ",
-                {
-                  "shadow-[inset_0_1px_0_rgba(0,0,0,0.2)] dark:bg-stone-700 bg-stone-200": settingsOpen,
-                },
-                {
-                  "dark:bg-stone-800/70 bg-stone-100/70 ": customBackgroundImage,
-                },
+                "inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-medium shadow-sm backdrop-blur-md transition-colors",
+                isSortActive
+                  ? "border-black/15 bg-white text-stone-950 dark:border-white/20 dark:bg-stone-800 dark:text-white"
+                  : settingsOpen
+                    ? "border-black/10 bg-white/95 text-stone-900 dark:border-white/15 dark:bg-stone-800/90 dark:text-white"
+                    : "border-black/[0.06] bg-white/75 text-stone-700 hover:bg-white/90 dark:border-white/[0.08] dark:bg-stone-900/65 dark:text-stone-200 dark:hover:bg-stone-800/80",
               )}
             >
-              <p className="text-[10px] font-bold whitespace-nowrap">{sortType === "default" ? "Sort" : sortType.toUpperCase()}</p>
-              {sortOrder === "asc" && sortType !== "default" ? (
-                <ArrowUpIcon className="size-[13px]" />
-              ) : sortOrder === "desc" && sortType !== "default" ? (
-                <ArrowDownIcon className="size-[13px]" />
+              <span className="whitespace-nowrap leading-none">
+                {sortType === "default" ? t("toolbar.sort", "排序") : getSortTypeLabel(sortType)}
+              </span>
+              {sortOrder === "asc" && isSortActive ? (
+                <ArrowUpIcon className="size-[14px] shrink-0 opacity-80" />
+              ) : sortOrder === "desc" && isSortActive ? (
+                <ArrowDownIcon className="size-[14px] shrink-0 opacity-80" />
               ) : (
-                <ArrowsUpDownIcon className="size-[13px]" />
+                <ArrowsUpDownIcon className="size-[14px] shrink-0 opacity-65" />
               )}
             </button>
           </PopoverTrigger>
-          <PopoverContent className="p-4 w-[240px] rounded-lg">
+          <PopoverContent
+            className="w-[240px] rounded-xl p-4"
+            onPointerDownOutside={(e) => {
+              if ((e.target as HTMLElement | null)?.closest?.("[data-glide-select-menu]")) {
+                e.preventDefault()
+              }
+            }}
+            onInteractOutside={(e) => {
+              if ((e.target as HTMLElement | null)?.closest?.("[data-glide-select-menu]")) {
+                e.preventDefault()
+              }
+            }}
+          >
             <div className="space-y-4">
               <div className="space-y-2">
-                <Label className="text-xs font-medium text-muted-foreground">Sort by</Label>
-                <Select value={sortType} onValueChange={setSortType}>
-                  <SelectTrigger className="w-full text-xs h-8">
-                    <SelectValue placeholder="Choose type" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {SORT_TYPES.map((type) => (
-                      <SelectItem key={type} value={type} className="text-xs">
-                        {type.charAt(0).toUpperCase() + type.slice(1)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Label className="text-xs font-medium text-muted-foreground">{t("toolbar.sortBy", "排序方式")}</Label>
+                <GlideSelect
+                  value={sortType}
+                  onValueChange={(value) => setSortType(value as SortType)}
+                  ariaLabel={t("toolbar.sortBy", "排序方式")}
+                  options={SORT_TYPES.map((type) => ({
+                    value: type,
+                    label: getSortTypeLabel(type),
+                  }))}
+                  triggerContent={<span className="truncate">{getSortTypeLabel(sortType)}</span>}
+                  triggerClassName="h-8 w-full rounded-lg border border-input bg-background px-2.5 text-xs font-medium hover:bg-accent/60"
+                  menuClassName="min-w-[208px]"
+                />
               </div>
               <div className="space-y-2">
-                <Label className="text-xs font-medium text-muted-foreground">Sort order</Label>
-                <Select value={sortOrder} onValueChange={setSortOrder} disabled={sortType === "default"}>
-                  <SelectTrigger className="w-full text-xs h-8">
-                    <SelectValue placeholder="Choose order" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {SORT_ORDERS.map((order) => (
-                      <SelectItem key={order} value={order} className="text-xs">
-                        {order.charAt(0).toUpperCase() + order.slice(1)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Label className="text-xs font-medium text-muted-foreground">{t("toolbar.sortOrder", "排序顺序")}</Label>
+                <GlideSelect
+                  value={sortOrder}
+                  onValueChange={(value) => setSortOrder(value as SortOrder)}
+                  disabled={sortType === "default"}
+                  ariaLabel={t("toolbar.sortOrder", "排序顺序")}
+                  options={SORT_ORDERS.map((order) => ({
+                    value: order,
+                    label: getSortOrderLabel(order),
+                  }))}
+                  triggerContent={<span className="truncate">{getSortOrderLabel(sortOrder)}</span>}
+                  triggerClassName="h-8 w-full rounded-lg border border-input bg-background px-2.5 text-xs font-medium hover:bg-accent/60"
+                  menuClassName="min-w-[208px]"
+                />
               </div>
             </div>
           </PopoverContent>

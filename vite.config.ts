@@ -67,6 +67,14 @@ export default defineConfig(({ mode }) => {
           ws: true,
           rewriteWsOrigin: true,
         },
+        "/api/public": {
+          target: process.env.VITE_API_TARGET,
+          changeOrigin: true,
+        },
+        "/api/plugin": {
+          target: process.env.VITE_API_TARGET,
+          changeOrigin: true,
+        },
         "/favicon.ico": {
           target: process.env.VITE_API_TARGET,
           changeOrigin: true,

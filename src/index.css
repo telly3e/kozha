@@ -90,6 +90,7 @@
   }
   html {
     @apply scroll-smooth;
+    scrollbar-gutter: stable;
   }
   body {
     @apply bg-background text-foreground;
@@ -97,6 +98,15 @@
     font-synthesis-weight: none;
     text-rendering: optimizeLegibility;
   }
+}
+
+/* 优先级高于 react-remove-scroll 动态注入的 html body[data-scroll-locked] */
+html body[data-scroll-locked][data-scroll-locked] {
+  overflow: visible !important;
+  overflow-y: visible !important;
+  margin-right: 0 !important;
+  padding-right: 0 !important;
+  --removed-body-scroll-bar-size: 0px !important;
 }
 
 @layer utilities {
@@ -407,4 +417,167 @@ body.komari-aurora-active #root > div {
 
 .scrollbar-hidden::-webkit-scrollbar {
   display: none; /* Chrome, Safari 和 Opera */
+}
+
+/* Silk 深色丝绸背景下的悬浮文字精致排版（亮/暗模式均保持高对比高级感） */
+body.komari-silk-active .header-top > section:first-child {
+  color: rgba(255, 255, 255, 0.96);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  text-shadow:
+    0 1px 12px rgba(0, 0, 0, 0.36),
+    0 1px 2px rgba(0, 0, 0, 0.24);
+}
+
+body.komari-silk-active .header-top > section:first-child p {
+  color: rgba(255, 255, 255, 0.72);
+  opacity: 1;
+  font-weight: 450;
+  letter-spacing: 0.01em;
+}
+
+body.komari-silk-active .header-top > section:first-child [data-orientation="vertical"] {
+  background-color: rgba(255, 255, 255, 0.28);
+}
+
+body.komari-silk-active .header-handles a:not(:has(button)) {
+  color: rgba(255, 255, 255, 0.76);
+  opacity: 1;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.3);
+}
+
+body.komari-silk-active .header-handles a:not(:has(button)):hover {
+  color: rgba(255, 255, 255, 0.98);
+}
+
+body.komari-silk-active .header-timer > p:first-child {
+  color: rgba(255, 255, 255, 0.96);
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-shadow:
+    0 2px 16px rgba(0, 0, 0, 0.35),
+    0 1px 2px rgba(0, 0, 0, 0.22);
+}
+
+body.komari-silk-active .header-timer > div {
+  color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.32);
+}
+
+body.komari-silk-active .header-timer > div > p {
+  color: rgba(255, 255, 255, 0.66);
+  opacity: 1;
+  letter-spacing: 0.01em;
+}
+
+body.komari-silk-active .server-footer-name,
+body.komari-silk-active .server-footer-theme,
+body.komari-silk-active .server-footer-theme p {
+  color: rgba(255, 255, 255, 0.64);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.3);
+}
+
+body.komari-silk-active .server-footer a {
+  color: rgba(255, 255, 255, 0.84);
+  transition: color 0.2s ease;
+}
+
+body.komari-silk-active .server-footer a:hover {
+  color: #ffffff;
+}
+
+body.komari-silk-active .server-footer kbd {
+  background-color: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(8px);
+}
+
+/* 节点详情页顶部无卡片承载区在 Silk 背景下保持清晰对比 */
+body.komari-silk-active .server-info > div:first-child .server-name {
+  color: rgba(255, 255, 255, 0.96);
+  letter-spacing: -0.02em;
+  text-shadow:
+    0 2px 14px rgba(0, 0, 0, 0.38),
+    0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+body.komari-silk-active .server-info > div:first-child .bg-transparent {
+  color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.28);
+}
+
+body.komari-silk-active .server-info > div:first-child .bg-transparent .text-muted-foreground {
+  color: rgba(255, 255, 255, 0.64);
+}
+
+/* Silk 背景下卡片与工具栏按钮升级为通透磨砂液态玻璃质感（消除浅色纯白块割裂感） */
+body.komari-silk-active .bg-card:not(.bg-transparent) {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.58) 0%, rgba(248, 246, 252, 0.46) 100%) !important;
+  border-color: rgba(255, 255, 255, 0.42) !important;
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    0 12px 32px -12px rgba(10, 8, 18, 0.36),
+    0 2px 8px -2px rgba(10, 8, 18, 0.16) !important;
+  transition:
+    background 0.22s ease,
+    border-color 0.22s ease,
+    box-shadow 0.22s ease,
+    transform 0.22s ease;
+}
+
+body.komari-silk-active .server-card-list .bg-card:hover,
+body.komari-silk-active .server-inline-list .bg-card:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.68) 0%, rgba(250, 248, 255, 0.56) 100%) !important;
+  border-color: rgba(255, 255, 255, 0.60) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.86),
+    0 16px 38px -12px rgba(10, 8, 18, 0.44),
+    0 4px 12px -2px rgba(10, 8, 18, 0.2) !important;
+}
+
+html.dark body.komari-silk-active .bg-card:not(.bg-transparent) {
+  background: linear-gradient(180deg, rgba(24, 23, 29, 0.70) 0%, rgba(16, 15, 20, 0.62) 100%) !important;
+  border-color: rgba(255, 255, 255, 0.11) !important;
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 12px 32px -12px rgba(0, 0, 0, 0.55) !important;
+}
+
+html.dark body.komari-silk-active .server-card-list .bg-card:hover,
+html.dark body.komari-silk-active .server-inline-list .bg-card:hover {
+  background: linear-gradient(180deg, rgba(32, 30, 38, 0.78) 0%, rgba(22, 21, 27, 0.70) 100%) !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+}
+
+/* 顶部圆形功能按钮同步为半透明磨砂玻璃 */
+body.komari-silk-active .header-handles button {
+  background-color: rgba(255, 255, 255, 0.54) !important;
+  border-color: rgba(255, 255, 255, 0.38) !important;
+  backdrop-filter: blur(18px) saturate(175%);
+  -webkit-backdrop-filter: blur(18px) saturate(175%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 4px 14px -4px rgba(10, 8, 18, 0.25);
+}
+
+body.komari-silk-active .header-handles button:hover {
+  background-color: rgba(255, 255, 255, 0.70) !important;
+}
+
+html.dark body.komari-silk-active .header-handles button {
+  background-color: rgba(24, 23, 29, 0.64) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 4px 14px -4px rgba(0, 0, 0, 0.45);
+}
+
+html.dark body.komari-silk-active .header-handles button:hover {
+  background-color: rgba(36, 34, 42, 0.78) !important;
 }

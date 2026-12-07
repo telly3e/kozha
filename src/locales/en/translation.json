@@ -77,7 +77,12 @@
     "mem": "Mem",
     "swap": "Swap",
     "upload": "Upload",
-    "download": "Download"
+    "download": "Download",
+    "cpuSteal": "CPU Steal",
+    "cpuStealAvg": "Avg",
+    "cpuStealMax": "Max",
+    "cpuStealSamples": "Samples",
+    "cpuStealNoData": "No CPU Steal samples yet (first sample takes ~2 minutes and requires Agent remote exec)"
   },
   "footer": {
     "themeBy": "Theme by "
@@ -133,5 +138,35 @@
   "ToggleLightMode": "Toggle Light Mode",
   "ToggleDarkMode": "Toggle Dark Mode",
   "ToggleSystemMode": "Toggle System Mode",
-  "Home": "Home"
+  "Home": "Home",
+  "toolbar": {
+    "all": "All",
+    "toggleMap": "Toggle global map",
+    "toggleServices": "Toggle service tracker",
+    "toggleInline": "Toggle inline layout",
+    "region": "Region",
+    "clearRegion": "Clear region filter",
+    "sort": "Sort",
+    "sortBy": "Sort by",
+    "sortOrder": "Sort order",
+    "chooseType": "Choose type",
+    "chooseOrder": "Choose order",
+    "sortTypes": {
+      "default": "Default",
+      "name": "Name",
+      "uptime": "Uptime",
+      "system": "System",
+      "cpu": "CPU",
+      "mem": "Memory",
+      "disk": "Disk",
+      "up": "Upload",
+      "down": "Download",
+      "up total": "Total Upload",
+      "down total": "Total Download"
+    },
+    "sortOrders": {
+      "asc": "Ascending",
+      "desc": "Descending"
+    }
+  }
 }

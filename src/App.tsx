@@ -3,7 +3,8 @@ import React, { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Route, BrowserRouter as Router, Routes } from "react-router-dom"
 
-import AuroraBackground, { isAnimatedAuroraBackgroundEnabled } from "./components/AuroraBackground"
+import AuroraBackground from "./components/AuroraBackground"
+import SilkBackground, { getBuiltinBackgroundStyle } from "./components/SilkBackground"
 import { DashCommand } from "./components/DashCommand"
 import ErrorBoundary from "./components/ErrorBoundary"
 import Footer from "./components/Footer"
@@ -35,7 +36,10 @@ const MainApp: React.FC = () => {
   const [isCustomCodeInjected, setIsCustomCodeInjected] = useState(false)
   const { backgroundImage: customBackgroundImage } = useBackground()
   const themeSettingsReady = Boolean(settingData) && (!settingData?.data?.config?.custom_code || isCustomCodeInjected)
-  const showAnimatedAuroraBackground = themeSettingsReady && isAnimatedAuroraBackgroundEnabled() && !customBackgroundImage
+  const builtinBackgroundStyle = themeSettingsReady && !customBackgroundImage ? getBuiltinBackgroundStyle() : "none"
+  const showAnimatedAuroraBackground = builtinBackgroundStyle === "aurora"
+  const showSilkBackground = builtinBackgroundStyle === "silk"
+  const hasBuiltinBackground = showAnimatedAuroraBackground || showSilkBackground
 
   useEffect(() => {
     if (settingData?.data?.config?.custom_code) {
@@ -56,17 +60,20 @@ const MainApp: React.FC = () => {
   }, [forceTheme])
 
   useEffect(() => {
-    document.body.classList.toggle("komari-aurora-active", showAnimatedAuroraBackground)
+    document.body.classList.toggle("komari-aurora-active", hasBuiltinBackground)
+    document.body.classList.toggle("komari-silk-active", showSilkBackground)
 
     return () => {
       document.body.classList.remove("komari-aurora-active")
+      document.body.classList.remove("komari-silk-active")
     }
-  }, [showAnimatedAuroraBackground])
+  }, [hasBuiltinBackground, showSilkBackground])
 
   const customMobileBackgroundImage = window.CustomMobileBackgroundImage !== "" ? window.CustomMobileBackgroundImage : undefined
   const backgroundLayers = (
     <>
       {showAnimatedAuroraBackground && <AuroraBackground />}
+      {showSilkBackground && <SilkBackground />}
       {/* 固定定位的背景层 */}
       {customBackgroundImage && (
         <div
@@ -111,7 +118,7 @@ const MainApp: React.FC = () => {
       {backgroundLayers}
       <div
         className={cn("flex min-h-screen w-full flex-col", {
-          "bg-background": !customBackgroundImage && !showAnimatedAuroraBackground,
+          "bg-background": !customBackgroundImage && !hasBuiltinBackground,
         })}
       >
         <main className="flex z-20 min-h-[calc(100vh-calc(var(--spacing)*16))] flex-1 flex-col gap-4 p-4 md:p-10 md:pt-8">

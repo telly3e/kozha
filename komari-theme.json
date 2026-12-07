@@ -2,12 +2,16 @@
     "name": "kozha",
     "short": "kozha",
     "description": "A better nezha Theme for Komari Monitor",
-    "version": "6.6.6",
+    "version": "1.1.4",
     "author": "telly3e",
     "url": "https://github.com/telly3e/kozha",
     "preview": "preview.png",
     "configuration": {
         "type": "managed",
+        "name": {
+            "zh-CN": "主题设置",
+            "en": "Theme Settings"
+        },
         "data": [
             {
                 "name": "外观设置",
@@ -21,11 +25,19 @@
                 "help": "桌面端背景图片URL，留空则不显示背景图。支持图片直链或随机图API。"
             },
             {
+                "key": "BuiltinBackgroundStyle",
+                "name": "内置动态背景",
+                "type": "select",
+                "options": "silk,aurora,none",
+                "default": "silk",
+                "help": "未设置背景图片时使用的内置背景：silk（丝绸流光，自动适配明暗模式）、aurora（极光背景）、none（纯色）。"
+            },
+            {
                 "key": "EnableAnimatedAuroraBackground",
-                "name": "极光背景",
+                "name": "极光背景（旧版兼容）",
                 "type": "switch",
                 "default": true,
-                "help": "开启后在未设置背景图片时显示内置极光背景，暗色模式使用霓虹粒子效果，浅色模式使用更柔和的渐变。"
+                "help": "旧版兼容开关；当上方“内置动态背景”已选择时以上方配置为准。"
             },
             {
                 "key": "CustomMobileBackgroundImage",
@@ -160,6 +172,13 @@
                 "type": "switch",
                 "default": false,
                 "help": "开启后网络流量图表会自动裁剪异常峰值，使图表更易读。"
+            },
+            {
+                "key": "EnableCpuStealMonitor",
+                "name": "显示 CPU Steal 监控",
+                "type": "switch",
+                "default": true,
+                "help": "开启后在节点详情页自动探测并展示 cpu-steal-monitor 插件的 CPU Steal 历史图表（未安装插件时自动隐藏）。"
             },
             {
                 "name": "卡片显示设置",

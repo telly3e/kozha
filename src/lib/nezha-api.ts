@@ -17,22 +17,76 @@ const monitorTargetPointsForHours = (hours: number): number => {
 
 type MonitorPoint = {
   time: number
-  delay: number
-  packetLoss: number
+  delay: number | null
+  packetLoss: number | null
 }
 
 const average = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length
+
+const insertOfflineGaps = (monitor: NezhaMonitor): NezhaMonitor => {
+  const len = monitor.created_at.length
+  if (len < 2) return monitor
+
+  const deltas: number[] = []
+  for (let i = 1; i < len; i++) {
+    const dt = monitor.created_at[i] - monitor.created_at[i - 1]
+    if (dt > 0) deltas.push(dt)
+  }
+  if (deltas.length === 0) return monitor
+
+  deltas.sort((a, b) => a - b)
+  const medianStep = deltas[Math.floor(deltas.length / 2)]
+  // 超过正常采样间隔 2.5 倍（且至少 3 分钟）视为离线/断采缺口，插入 null 断点确保图表断线
+  const gapThreshold = Math.max(medianStep * 2.5, 3 * 60 * 1000)
+
+  const created_at: number[] = []
+  const avg_delay: Array<number | null> = []
+  const packet_loss: Array<number | null> | undefined = monitor.packet_loss ? [] : undefined
+  const sample_count: Array<number | null> | undefined = monitor.sample_count ? [] : undefined
+
+  for (let i = 0; i < len; i++) {
+    if (i > 0) {
+      const prevTime = monitor.created_at[i - 1]
+      const currTime = monitor.created_at[i]
+      const prevDelay = monitor.avg_delay[i - 1]
+      const currDelay = monitor.avg_delay[i]
+      if (currTime - prevTime > gapThreshold && prevDelay !== null && currDelay !== null) {
+        created_at.push(Math.round(prevTime + (currTime - prevTime) / 2))
+        avg_delay.push(null)
+        packet_loss?.push(null)
+        sample_count?.push(0)
+      }
+    }
+
+    created_at.push(monitor.created_at[i])
+    avg_delay.push(monitor.avg_delay[i])
+    packet_loss?.push(monitor.packet_loss?.[i] ?? null)
+    sample_count?.push(monitor.sample_count?.[i] ?? null)
+  }
+
+  return {
+    ...monitor,
+    created_at,
+    avg_delay,
+    packet_loss,
+    sample_count,
+  }
+}
 
 const alignAndDownsampleMonitorSeries = (series: NezhaMonitor[], targetPoints = MONITOR_TARGET_POINTS): NezhaMonitor[] => {
   const pointSeries = series.map((item) => ({
     item,
     points: item.created_at
-      .map((time, index) => ({
-        time,
-        delay: item.avg_delay[index] ?? 0,
-        packetLoss: item.packet_loss?.[index] ?? 0,
-      }))
-      .filter((point) => Number.isFinite(point.time) && Number.isFinite(point.delay) && Number.isFinite(point.packetLoss))
+      .map((time, index) => {
+        const rawDelay = item.avg_delay[index]
+        const rawLoss = item.packet_loss?.[index]
+        return {
+          time,
+          delay: typeof rawDelay === "number" && Number.isFinite(rawDelay) ? rawDelay : null,
+          packetLoss: typeof rawLoss === "number" && Number.isFinite(rawLoss) ? rawLoss : null,
+        }
+      })
+      .filter((point) => Number.isFinite(point.time))
       .sort((a, b) => a.time - b.time),
   }))
 
@@ -48,8 +102,8 @@ const alignAndDownsampleMonitorSeries = (series: NezhaMonitor[], targetPoints = 
     return series.map((item) => ({
       ...item,
       created_at: [start],
-      avg_delay: [item.avg_delay[item.avg_delay.length - 1] ?? 0],
-      packet_loss: [item.packet_loss?.[item.packet_loss.length - 1] ?? 0],
+      avg_delay: [item.avg_delay[item.avg_delay.length - 1] ?? null],
+      packet_loss: [item.packet_loss?.[item.packet_loss.length - 1] ?? null],
     }))
   }
 
@@ -63,13 +117,12 @@ const alignAndDownsampleMonitorSeries = (series: NezhaMonitor[], targetPoints = 
       return {
         ...item,
         created_at: commonTimes,
-        avg_delay: commonTimes.map(() => 0),
-        packet_loss: commonTimes.map(() => 0),
+        avg_delay: commonTimes.map(() => null),
+        packet_loss: commonTimes.map(() => null),
       }
     }
 
     let bucketCursor = 0
-    let nearestCursor = 0
 
     const sampled = commonTimes.map((time, index) => {
       const lowerBound = index === 0 ? time - step / 2 : (commonTimes[index - 1] + time) / 2
@@ -87,22 +140,18 @@ const alignAndDownsampleMonitorSeries = (series: NezhaMonitor[], targetPoints = 
       }
 
       if (bucket.length > 0) {
+        const validDelays = bucket.map((point) => point.delay).filter((d): d is number => d !== null)
+        const validLosses = bucket.map((point) => point.packetLoss).filter((l): l is number => l !== null)
         return {
-          delay: Number(average(bucket.map((point) => point.delay)).toFixed(2)),
-          packetLoss: Math.max(...bucket.map((point) => point.packetLoss)),
+          delay: validDelays.length > 0 ? Number(average(validDelays).toFixed(2)) : null,
+          packetLoss: validLosses.length > 0 ? Math.max(...validLosses) : null,
         }
       }
 
-      while (
-        nearestCursor + 1 < points.length &&
-        Math.abs(points[nearestCursor + 1].time - time) <= Math.abs(points[nearestCursor].time - time)
-      ) {
-        nearestCursor++
-      }
-
+      // 空桶代表机器离线或无探测数据，保留 null 以在图表中真实断线，不再借用最近邻填平
       return {
-        delay: points[nearestCursor].delay,
-        packetLoss: points[nearestCursor].packetLoss,
+        delay: null,
+        packetLoss: null,
       }
     })
 
@@ -117,6 +166,7 @@ const alignAndDownsampleMonitorSeries = (series: NezhaMonitor[], targetPoints = 
 
 type PingTask = {
   id?: number | string
+  weight?: number
   name?: string
   clients?: string[]
 }
@@ -135,6 +185,12 @@ type PingResult = {
 const toTaskId = (value: unknown): number | null => {
   const id = Number(value)
   return Number.isFinite(id) ? id : null
+}
+
+const toOptionalFiniteNumber = (value: unknown): number | undefined => {
+  if (value === undefined || value === null || value === "") return undefined
+  const number = Number(value)
+  return Number.isFinite(number) ? number : undefined
 }
 
 const getPingRecords = async (uuid: string, hours: number, httpOnly = false): Promise<PingResult> => {
@@ -175,12 +231,26 @@ const getPublicPingTasks = async (httpOnly = false): Promise<PingTask[]> => {
       if (id !== null) {
         tasks.push({
           id,
+          weight: toOptionalFiniteNumber(task?.weight),
           name: task?.name ? String(task.name) : undefined,
           clients: Array.isArray(task?.clients) ? task.clients.map(String) : undefined,
         })
       }
     }
-    return tasks
+
+    // Komari 1.3.1 returns the same order explicitly through weight. Only
+    // adopt it when it agrees with the legacy response order; otherwise keep
+    // the legacy order so an incompatible backend cannot reshuffle charts.
+    const hasCompleteWeights = tasks.length > 0 && tasks.every((task) => typeof task.weight === "number")
+    if (!hasCompleteWeights) return tasks
+
+    const weightSortedTasks = [...tasks].sort((a, b) => {
+      const weightOrder = (a.weight as number) - (b.weight as number)
+      if (weightOrder !== 0) return weightOrder
+      return (toTaskId(a.id) ?? Number.MAX_SAFE_INTEGER) - (toTaskId(b.id) ?? Number.MAX_SAFE_INTEGER)
+    })
+    const matchesLegacyOrder = weightSortedTasks.every((task, index) => task.id === tasks[index]?.id)
+    return matchesLegacyOrder ? weightSortedTasks : tasks
   } catch {
     return []
   }
@@ -320,27 +390,23 @@ const buildMonitorSeries = (result: PingResult | PingRecord[], serverId: number,
       .sort((a, b) => a.time - b.time)
     const rawValues = points.map((point) => point.value)
 
-    // 负值代表 Ping 失败，保留为丢包信号并用上一个正常值绘制延迟曲线。
-    const packetLoss: number[] = []
-    const delays: number[] = []
-    let lastGood = 0
+    // 负值代表 Ping 失败：保留为丢包信号，延迟设为 null 让图表真实断线，不再用 lastGood 填平。
+    const packetLoss: Array<number | null> = []
+    const delays: Array<number | null> = []
     let ema = 0
     for (const value of rawValues) {
       const lost = value < 0
       ema = 0.3 * (lost ? 100 : 0) + 0.7 * ema
       packetLoss.push(Number(ema.toFixed(2)))
-      if (!lost) {
-        lastGood = value
-      }
-      delays.push(lost ? lastGood : value)
+      delays.push(lost ? null : value)
     }
 
-    return {
+    return insertOfflineGaps({
       ...series,
       created_at: points.map((point) => point.time),
       avg_delay: delays,
       packet_loss: packetLoss,
-    }
+    })
   })
 
   return alignAndDownsampleMonitorSeries(fullData, targetPoints)
@@ -349,6 +415,7 @@ const buildMonitorSeries = (result: PingResult | PingRecord[], serverId: number,
 const fetchPingMetricSeries = async (
   params: Record<string, unknown>,
   maxPoints: number,
+  fillEmpty = false,
 ): Promise<{ series: KomariMetricSeries[]; tasks: PingTask[] }> => {
   const client = SharedClient()
   const result = await client.callViaHTTP<Record<string, unknown>, KomariMetricResponse>(
@@ -359,7 +426,7 @@ const fetchPingMetricSeries = async (
       downsample: true,
       max_points: maxPoints,
       aggregation: "avg",
-      fill_empty: false,
+      fill_empty: fillEmpty,
     },
     { timeout: 30000 },
   )
@@ -410,25 +477,34 @@ const monitorDataFromMetricSeries = (
       packet_loss: [],
       sample_count: [],
     }
-    let lastGood = 0
-
     for (const point of points) {
       const time = metricPointTime(point)
-      if (time === null || point.value === null || point.value === undefined) continue
-      const count = metricPointCount(point)
+      if (time === null) continue
       const loss = lossPoints?.get(time)
+
+      // 后端 fill_empty: true 返回的空桶直接保留为 null，让图表在离线区间真实断线
+      if (point.value === null || point.value === undefined) {
+        monitor.created_at.push(time)
+        monitor.avg_delay.push(null)
+        monitor.packet_loss!.push(loss ? loss.ratio * 100 : null)
+        monitor.sample_count!.push(loss?.count ?? 0)
+        continue
+      }
+
+      const count = metricPointCount(point)
       const latency = latencyWithoutLoss(point.value, count, loss)
-      if (latency !== null) lastGood = latency
 
       monitor.created_at.push(time)
-      monitor.avg_delay.push(latency ?? lastGood)
+      // 100% 丢包时 latency 为 null，不再用 lastGood 向前填充
+      monitor.avg_delay.push(latency)
       monitor.packet_loss!.push((loss?.ratio ?? (Number(point.value) < 0 ? 1 : 0)) * 100)
       monitor.sample_count!.push(loss?.count ?? count)
     }
 
     if (monitor.created_at.length > 0) {
-      monitors.push(monitor)
-      monitorTaskIds.set(monitor, taskId)
+      const normalized = insertOfflineGaps(monitor)
+      monitors.push(normalized)
+      monitorTaskIds.set(normalized, taskId)
     }
   }
 
@@ -637,7 +713,7 @@ export const fetchMonitor = async (server_id: number, hours: number = 24): Promi
 
   try {
     const maxPoints = monitorTargetPointsForHours(hours)
-    const metricData = await fetchPingMetricSeries({ entity_id: uuid, hours }, maxPoints)
+    const metricData = await fetchPingMetricSeries({ entity_id: uuid, hours }, maxPoints, true)
     return {
       success: true,
       data: monitorDataFromMetricSeries(metricData.series, metricData.tasks, server_id, serverName),
@@ -646,7 +722,9 @@ export const fetchMonitor = async (server_id: number, hours: number = 24): Promi
     // Komari 1.2.5 及更早版本没有 Metric API，回退到 Ping records。
   }
 
-  const data = buildMonitorSeries(await getPingRecords(uuid, hours), server_id, serverName, monitorTargetPointsForHours(hours))
+  const data = buildMonitorSeries(await getPingRecords(uuid, hours), server_id, serverName, monitorTargetPointsForHours(hours)).filter(
+    (s) => s.created_at.length > 0,
+  )
 
   // 避免空的 avg_delay
   for (const s of data) {
@@ -909,7 +987,8 @@ export const updateThemeSetting = async (key: string, value: unknown): Promise<v
   const win = window as unknown as Record<string, unknown>
   const current = (win.__themeSettings as Record<string, unknown>) || {}
   const updated = { ...current, [key]: value }
-  const res = await fetch(`/api/admin/theme/settings?theme=kozha`, {
+  const themeName = typeof win.__themeName === "string" && win.__themeName.trim() ? win.__themeName.trim() : "kozha"
+  const res = await fetch(`/api/admin/theme/settings?theme=${encodeURIComponent(themeName)}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     credentials: "include",
@@ -923,6 +1002,9 @@ export const updateThemeSetting = async (key: string, value: unknown): Promise<v
 
 export const fetchSetting = async (): Promise<SettingResponse> => {
   const km_public = await getPublicInfo()
+  if (typeof km_public?.theme === "string" && km_public.theme.trim()) {
+    ;(window as unknown as Record<string, unknown>).__themeName = km_public.theme.trim()
+  }
   // Apply managed theme configuration to window.* variables
   const themeSettings = km_public.theme_settings
   if (themeSettings && typeof themeSettings === "object") {

@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Area, AreaChart, CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts"
 
+import { CpuStealChart } from "./CpuStealChart"
 import { ServerDetailChartLoading } from "./loading/ServerDetailLoading"
 import AnimatedCircularProgressBar from "./ui/animated-circular-progress-bar"
 
@@ -64,14 +65,17 @@ export default function ServerDetailChart({ server_id }: { server_id: string }) 
   }
 
   return (
-    <section className="grid md:grid-cols-2 lg:grid-cols-3 grid-cols-1 gap-3 server-charts">
-      <CpuChart now={nezhaWsData.now} data={server} messageHistory={messageHistory} />
-      <ProcessChart now={nezhaWsData.now} data={server} messageHistory={messageHistory} />
-      <DiskChart now={nezhaWsData.now} data={server} messageHistory={messageHistory} />
-      <MemChart now={nezhaWsData.now} data={server} messageHistory={messageHistory} />
-      <NetworkChart now={nezhaWsData.now} data={server} messageHistory={messageHistory} />
-      <ConnectChart now={nezhaWsData.now} data={server} messageHistory={messageHistory} />
-    </section>
+    <>
+      <section className="grid md:grid-cols-2 lg:grid-cols-3 grid-cols-1 gap-3 server-charts">
+        <CpuChart now={nezhaWsData.now} data={server} messageHistory={messageHistory} />
+        <ProcessChart now={nezhaWsData.now} data={server} messageHistory={messageHistory} />
+        <DiskChart now={nezhaWsData.now} data={server} messageHistory={messageHistory} />
+        <MemChart now={nezhaWsData.now} data={server} messageHistory={messageHistory} />
+        <NetworkChart now={nezhaWsData.now} data={server} messageHistory={messageHistory} />
+        <ConnectChart now={nezhaWsData.now} data={server} messageHistory={messageHistory} />
+      </section>
+      <CpuStealChart uuid={server.uuid} />
+    </>
   )
 }
 
