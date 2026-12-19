@@ -3,7 +3,7 @@ import ServerUsageBar from "@/components/ServerUsageBar"
 import TrafficBar from "@/components/TrafficBar"
 import { useGuestPrivacy } from "@/hooks/use-guest-privacy"
 import { formatBytes } from "@/lib/format"
-import { GetFontLogoClass, GetOsName, MageMicrosoftWindows } from "@/lib/logo-class"
+import { GetFontLogoClass, GetOsName, MageMicrosoftWindows, isWindowsOs } from "@/lib/logo-class"
 import { cn, calcTrafficUsed, formatNezhaInfo, parsePublicNote } from "@/lib/utils"
 import { NezhaServer } from "@/types/nezha-api"
 import { useTranslation } from "react-i18next"
@@ -18,10 +18,28 @@ export default function ServerCardInline({ now, serverInfo }: { now: number; ser
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { isGuestMasked, getDisplayName } = useGuestPrivacy()
-  const { name, country_code, online, cpu, up, down, mem, stg, platform, uptime, net_in_transfer, net_out_transfer, public_note, traffic_limit, traffic_limit_type, expired_at } = formatNezhaInfo(
-    now,
-    serverInfo,
-  )
+  const {
+    name,
+    country_code,
+    online,
+    cpu,
+    up,
+    down,
+    mem,
+    stg,
+    platform,
+    uptime,
+    net_in_transfer,
+    net_out_transfer,
+    public_note,
+    traffic_limit,
+    traffic_limit_type,
+    traffic_cycle_mode,
+    traffic_cycle_start,
+    traffic_cycle_end,
+    traffic_calibrated,
+    expired_at,
+  } = formatNezhaInfo(now, serverInfo)
   const displayName = getDisplayName({ id: serverInfo.id, uuid: serverInfo.uuid, name })
 
   const cardClick = () => {
@@ -61,7 +79,7 @@ export default function ServerCardInline({ now, serverInfo }: { now: number; ser
           <section className={cn("grid grid-cols-9 items-center gap-3 flex-1")}>
             <div className={"items-center flex flex-row gap-2 whitespace-nowrap"}>
               <div className="text-xs font-semibold">
-                {platform.includes("Windows") ? (
+                {isWindowsOs(platform) ? (
                   <MageMicrosoftWindows className="size-[10px]" />
                 ) : (
                   <p className={`fl-${GetFontLogoClass(platform)}`} />
@@ -69,7 +87,7 @@ export default function ServerCardInline({ now, serverInfo }: { now: number; ser
               </div>
               <div className={"flex w-14 flex-col"}>
                 <p className="text-xs text-muted-foreground">{t("serverCard.system")}</p>
-                <div className="flex items-center text-[10.5px] font-semibold">{platform.includes("Windows") ? "Windows" : GetOsName(platform)}</div>
+                <div className="flex items-center text-[10.5px] font-semibold">{isWindowsOs(platform) ? "Windows" : GetOsName(platform)}</div>
               </div>
             </div>
             <div className={"flex w-20 flex-col"}>
@@ -122,6 +140,10 @@ export default function ServerCardInline({ now, serverInfo }: { now: number; ser
               limit={traffic_limit}
               expiredAt={expired_at}
               limitType={traffic_limit_type}
+              cycleMode={traffic_cycle_mode}
+              cycleStart={traffic_cycle_start}
+              cycleEnd={traffic_cycle_end}
+              calibrated={traffic_calibrated}
             />
           )}
           {!isGuestMasked && parsedData?.planDataMod && <PlanInfo parsedData={parsedData} />}

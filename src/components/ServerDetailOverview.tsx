@@ -68,6 +68,7 @@ export default function ServerDetailOverview({ server_id }: { server_id: string 
     platform,
     platform_version,
     cpu_info,
+    gpu_info,
     load_1,
     load_5,
     load_15,
@@ -215,6 +216,16 @@ export default function ServerDetailOverview({ server_id }: { server_id: string 
             </CardContent>
           </Card>
         )}
+        {gpu_info.length > 0 && (
+          <Card className="rounded-[10px] bg-transparent border-none shadow-none">
+            <CardContent className="px-1.5 py-1">
+              <section className="flex flex-col items-start gap-0.5">
+                <p className="text-xs text-muted-foreground">{"GPU"}</p>
+                <div className="text-xs"> {gpu_info.join(", ")}</div>
+              </section>
+            </CardContent>
+          </Card>
+        )}
       </section>
       <section className="flex flex-wrap gap-2 mt-1">
         <Card className="rounded-[10px] bg-transparent border-none shadow-none">
@@ -259,7 +270,7 @@ export default function ServerDetailOverview({ server_id }: { server_id: string 
       <section className="flex flex-wrap gap-2 mt-1">
         {server?.state.temperatures && server?.state.temperatures.length > 0 && (
           <section className="flex flex-wrap gap-2 ml-1.5">
-            <Accordion type="single" collapsible className="w-fit">
+            <Accordion type="single" collapsible defaultValue="item-1" className="w-fit">
               <AccordionItem value="item-1" className="border-none">
                 <AccordionTrigger className="text-xs py-0 text-muted-foreground font-normal">{t("serverDetail.temperature")}</AccordionTrigger>
                 <AccordionContent className="pb-0">

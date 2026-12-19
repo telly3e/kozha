@@ -2,8 +2,9 @@ import react from "@vitejs/plugin-react-swc"
 import { execSync } from "child_process"
 import path from "path"
 import { UserConfig, defineConfig } from "vite"
-import dotenv from "dotenv";
-import * as fs from "fs";
+import dotenv from "dotenv"
+import * as fs from "fs"
+import { pathToFileURL } from "url"
 
 
 // Get git commit hash
@@ -17,7 +18,7 @@ const getGitHash = () => {
 }
 
 // https://vite.dev/config/
-export default defineConfig(({ mode }) => {
+export default defineConfig(async ({ mode }) => {
   const baseConfig: UserConfig = {
     base: "/",
     define: {
@@ -49,41 +50,49 @@ export default defineConfig(({ mode }) => {
 
 
   if (mode === "development") {
-    const envPath = path.resolve(process.cwd(), ".env.development");
+    const envPath = path.resolve(process.cwd(), ".env.development")
     if (fs.existsSync(envPath)) {
-      const envConfig = dotenv.parse(fs.readFileSync(envPath));
+      const envConfig = dotenv.parse(fs.readFileSync(envPath))
       for (const k in envConfig) {
-        process.env[k] = envConfig[k];
+        process.env[k] = envConfig[k]
       }
     }
-    if (!process.env.VITE_API_TARGET) {
-      process.env.VITE_API_TARGET = "http://127.0.0.1:8008";
-    }
-    baseConfig.server = {
-      proxy: {
-        "/api/rpc2": {
-          target: process.env.VITE_API_TARGET,
-          changeOrigin: true,
-          ws: true,
-          rewriteWsOrigin: true,
+    const mockPluginPath = path.resolve(__dirname, "./scripts/mock-komari-plugin.ts")
+    if (process.env.VITE_MOCK === "1" && fs.existsSync(mockPluginPath)) {
+      const mockModule = await import(pathToFileURL(mockPluginPath).href)
+      if (typeof mockModule?.createMockKomariPlugin === "function") {
+        baseConfig.plugins = [...(baseConfig.plugins || []), mockModule.createMockKomariPlugin()]
+      }
+    } else {
+      if (!process.env.VITE_API_TARGET) {
+        process.env.VITE_API_TARGET = "http://127.0.0.1:8008"
+      }
+      baseConfig.server = {
+        proxy: {
+          "/api/rpc2": {
+            target: process.env.VITE_API_TARGET,
+            changeOrigin: true,
+            ws: true,
+            rewriteWsOrigin: true,
+          },
+          "/api/public": {
+            target: process.env.VITE_API_TARGET,
+            changeOrigin: true,
+          },
+          "/api/me": {
+            target: process.env.VITE_API_TARGET,
+            changeOrigin: true,
+          },
+          "/api/plugin": {
+            target: process.env.VITE_API_TARGET,
+            changeOrigin: true,
+          },
+          "/favicon.ico": {
+            target: process.env.VITE_API_TARGET,
+            changeOrigin: true,
+          },
         },
-        "/api/public": {
-          target: process.env.VITE_API_TARGET,
-          changeOrigin: true,
-        },
-        "/api/me": {
-          target: process.env.VITE_API_TARGET,
-          changeOrigin: true,
-        },
-        "/api/plugin": {
-          target: process.env.VITE_API_TARGET,
-          changeOrigin: true,
-        },
-        "/favicon.ico": {
-          target: process.env.VITE_API_TARGET,
-          changeOrigin: true,
-        },
-      },
+      }
     }
   }
   return baseConfig

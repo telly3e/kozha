@@ -93,16 +93,30 @@ const BASE_TIME_OPTIONS: TimeOption[] = [
   { hours: 720, label: "30d" },
 ]
 
-const calculateWeightedAverageDelay = (points: Array<{ avg_delay: number | null; sample_count?: number | null }>): number | null => {
+const calculateWeightedAverageDelay = (
+  points: Array<{ avg_delay: number | null; packet_loss?: number | null; sample_count?: number | null }>,
+): number | null => {
   let weightedDelay = 0
   let sampleCount = 0
 
   for (const point of points) {
     if (typeof point.avg_delay !== "number" || !Number.isFinite(point.avg_delay)) continue
 
-    const count = typeof point.sample_count === "number" && Number.isFinite(point.sample_count) && point.sample_count > 0 ? point.sample_count : 1
-    weightedDelay += point.avg_delay * count
-    sampleCount += count
+    const hasSampleCount = typeof point.sample_count === "number" && Number.isFinite(point.sample_count) && point.sample_count > 0
+    if (hasSampleCount) {
+      // 按成功探测数 (count * (1 - loss)) 加权，与 Komari 1.7.0 后端 ValidCount 口径一致
+      const lossRatio =
+        typeof point.packet_loss === "number" && Number.isFinite(point.packet_loss)
+          ? Math.min(1, Math.max(0, point.packet_loss / 100))
+          : 0
+      const validCount = (point.sample_count as number) * (1 - lossRatio)
+      if (validCount <= 0) continue
+      weightedDelay += point.avg_delay * validCount
+      sampleCount += validCount
+    } else {
+      weightedDelay += point.avg_delay
+      sampleCount += 1
+    }
   }
 
   return sampleCount > 0 ? weightedDelay / sampleCount : null

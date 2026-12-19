@@ -49,12 +49,17 @@ export function formatNezhaInfo(now: number, serverInfo: NezhaServer) {
     platform_version: serverInfo.host.platform_version || "",
     cpu_info: serverInfo.host.cpu || [],
     gpu_info: serverInfo.host.gpu || [],
+    gpu_detailed_info: serverInfo.state.gpu_detailed_info || [],
     load_1: serverInfo.state.load_1?.toFixed(2) || 0.0,
     load_5: serverInfo.state.load_5?.toFixed(2) || 0.0,
     load_15: serverInfo.state.load_15?.toFixed(2) || 0.0,
     public_note: handlePublicNote(serverInfo.id, serverInfo.public_note || ""),
     traffic_limit: serverInfo.traffic_limit || 0,
     traffic_limit_type: serverInfo.traffic_limit_type || "sum",
+    traffic_cycle_mode: serverInfo.traffic_cycle_mode,
+    traffic_cycle_start: serverInfo.traffic_cycle_start,
+    traffic_cycle_end: serverInfo.traffic_cycle_end,
+    traffic_calibrated: serverInfo.traffic_calibrated === true,
     expired_at: serverInfo.expired_at || "",
   }
 }
@@ -759,12 +764,40 @@ export const komariToNezhaWebsocketResponse = (data: any): NezhaWebsocketRespons
     const countryCode = server?.region ? countryFlagToCode(String(server.region)) : ""
 
     const bootTime = status ? new Date(status.time).getTime() / 1000 - (status.uptime || 0) : 0
+    const gpuDetailedInfo = Array.isArray(status?.gpu_detailed_info)
+      ? status.gpu_detailed_info
+          .filter((item: any) => item && typeof item === "object")
+          .map((item: any) => ({
+            name: typeof item.name === "string" ? item.name.trim() : "",
+            memory_total: Number.isFinite(Number(item.memory_total)) ? Number(item.memory_total) : 0,
+            memory_used: Number.isFinite(Number(item.memory_used)) ? Number(item.memory_used) : 0,
+            utilization: Number.isFinite(Number(item.utilization)) ? Number(item.utilization) : 0,
+            temperature: Number.isFinite(Number(item.temperature)) ? Number(item.temperature) : 0,
+          }))
+      : []
+    const temperatures: Array<{ Name: string; Temperature: number }> = []
+    if (status && Number(status.temp) > 0) {
+      temperatures.push({ Name: "CPU", Temperature: Number(status.temp) })
+    }
+    gpuDetailedInfo.forEach((item: { name: string; temperature: number }, idx: number) => {
+      if (item.temperature > 0) {
+        const label =
+          gpuDetailedInfo.length > 1
+            ? item.name
+              ? `GPU ${idx} (${item.name})`
+              : `GPU ${idx}`
+            : item.name
+              ? `GPU (${item.name})`
+              : "GPU"
+        temperatures.push({ Name: label, Temperature: item.temperature })
+      }
+    })
 
     const host = {
       platform: server.os,
       platform_version: server.kernel_version,
       cpu: [server.cpu_name],
-      gpu: server.gpu_name ? [server.gpu_name] : [],
+      gpu: server.gpu_name ? [server.gpu_name] : gpuDetailedInfo.map((item: { name: string }) => item.name).filter(Boolean),
       mem_total: server.mem_total,
       disk_total: server.disk_total,
       swap_total: server.swap_total,
@@ -790,8 +823,14 @@ export const komariToNezhaWebsocketResponse = (data: any): NezhaWebsocketRespons
           tcp_conn_count: status.connections || 0,
           udp_conn_count: status.connections_udp || 0,
           process_count: status.process || 0,
-          temperatures: status.temp > 0 ? [{ Name: "CPU", Temperature: status.temp }] : [],
-          gpu: server.gpu_name && typeof status.gpu === "number" ? [status.gpu] : [],
+          temperatures,
+          gpu:
+            gpuDetailedInfo.length > 0
+              ? gpuDetailedInfo.map((item: { utilization: number }) => item.utilization)
+              : (server.gpu_name || Number(status.gpu_count) > 0) && typeof (status.gpu_average_usage ?? status.gpu) === "number"
+                ? [Number(status.gpu_average_usage ?? status.gpu)]
+                : [],
+          gpu_detailed_info: gpuDetailedInfo,
         }
       : {
           cpu: 0,
@@ -811,6 +850,7 @@ export const komariToNezhaWebsocketResponse = (data: any): NezhaWebsocketRespons
           process_count: 0,
           temperatures: [],
           gpu: [],
+          gpu_detailed_info: [],
         }
 
     return {
@@ -825,6 +865,10 @@ export const komariToNezhaWebsocketResponse = (data: any): NezhaWebsocketRespons
       state,
       traffic_limit: server.traffic_limit || 0,
       traffic_limit_type: server.traffic_limit_type || "sum",
+      traffic_cycle_mode: typeof status?.traffic_cycle_mode === "string" ? status.traffic_cycle_mode : undefined,
+      traffic_cycle_start: typeof status?.traffic_cycle_start === "string" ? status.traffic_cycle_start : undefined,
+      traffic_cycle_end: typeof status?.traffic_cycle_end === "string" ? status.traffic_cycle_end : undefined,
+      traffic_calibrated: status?.traffic_calibrated === true,
       expired_at: server.expired_at || "",
       online: status ? status.online === true : false,
       tags: typeof server.tags === "string" ? server.tags : "",

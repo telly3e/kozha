@@ -330,7 +330,12 @@ const buildPingLossLookup = (seriesList: KomariMetricSeries[]): Map<string, Map<
   return lookup
 }
 
-const latencyWithoutLoss = (value: unknown, count: number, loss?: PingLossSample): number | null => {
+const latencyWithoutLoss = (
+  value: unknown,
+  count: number,
+  loss?: PingLossSample,
+  backendExcludesLoss = false,
+): number | null => {
   const average = Number(value)
   if (!Number.isFinite(average)) return null
   if (!loss) return average >= 0 ? average : null
@@ -339,7 +344,12 @@ const latencyWithoutLoss = (value: unknown, count: number, loss?: PingLossSample
   const valid = count - lost
   if (valid <= 0) return null
 
-  // ping.latency_ms stores -1 for lost probes, so remove that contribution.
+  // Komari 1.7.0+ (PR #729) 已在服务端排除 -1 ms 丢包探测，不能再次做反向补偿。
+  if (backendExcludesLoss) {
+    return average >= 0 ? average : null
+  }
+
+  // Komari < 1.7.0 的 ping.latency_ms 聚合均值混入了 -1 丢包值，需还原成功探测均值。
   const latency = (average * count + lost) / valid
   return Number.isFinite(latency) && latency >= 0 ? latency : null
 }
@@ -451,6 +461,7 @@ const monitorDataFromMetricSeries = (
   tasks: PingTask[],
   serverId: number,
   serverName: string,
+  backendExcludesLoss = false,
 ): NezhaMonitor[] => {
   const taskNames = new Map(tasks.map((task) => [String(task.id), task.name || `task_${task.id}`]))
   const taskOrder = new Map(tasks.map((task, index) => [String(task.id), index]))
@@ -492,7 +503,7 @@ const monitorDataFromMetricSeries = (
       }
 
       const count = metricPointCount(point)
-      const latency = latencyWithoutLoss(point.value, count, loss)
+      const latency = latencyWithoutLoss(point.value, count, loss, backendExcludesLoss)
 
       monitor.created_at.push(time)
       // 100% 丢包时 latency 为 null，不再用 lastGood 向前填充
@@ -515,7 +526,12 @@ const monitorDataFromMetricSeries = (
   })
 }
 
-const serviceDataFromMetricSeries = (seriesList: KomariMetricSeries[], tasks: PingTask[], entityIds: string[]): Record<string, ServiceData> => {
+const serviceDataFromMetricSeries = (
+  seriesList: KomariMetricSeries[],
+  tasks: PingTask[],
+  entityIds: string[],
+  backendExcludesLoss = false,
+): Record<string, ServiceData> => {
   const DAY_MS = 24 * 60 * 60 * 1000
   const HOUR_MS = 60 * 60 * 1000
   const now = Math.floor(Date.now() / HOUR_MS) * HOUR_MS
@@ -581,7 +597,7 @@ const serviceDataFromMetricSeries = (seriesList: KomariMetricSeries[], tasks: Pi
         else accumulator.up[dayIndex] += count
       }
 
-      const latency = latencyWithoutLoss(point.value, count, loss)
+      const latency = latencyWithoutLoss(point.value, count, loss, backendExcludesLoss)
       const validCount = loss ? count * (1 - loss.ratio) : Number(point.value) >= 0 ? count : 0
       if (latency !== null && validCount > 0) {
         accumulator.delaySum[dayIndex] += latency * validCount
@@ -713,10 +729,13 @@ export const fetchMonitor = async (server_id: number, hours: number = 24): Promi
 
   try {
     const maxPoints = monitorTargetPointsForHours(hours)
-    const metricData = await fetchPingMetricSeries({ entity_id: uuid, hours }, maxPoints, true)
+    const [metricData, backendExcludesLoss] = await Promise.all([
+      fetchPingMetricSeries({ entity_id: uuid, hours }, maxPoints, true),
+      isPingLatencyLossExcluded(),
+    ])
     return {
       success: true,
-      data: monitorDataFromMetricSeries(metricData.series, metricData.tasks, server_id, serverName),
+      data: monitorDataFromMetricSeries(metricData.series, metricData.tasks, server_id, serverName, backendExcludesLoss),
     }
   } catch {
     // Komari 1.2.5 及更早版本没有 Metric API，回退到 Ping records。
@@ -827,11 +846,14 @@ export const fetchService = async (): Promise<ServiceResponse> => {
   }
 
   try {
-    const metricData = await fetchPingMetricSeries({ entity_ids: uuids, hours: 720 }, 720)
+    const [metricData, backendExcludesLoss] = await Promise.all([
+      fetchPingMetricSeries({ entity_ids: uuids, hours: 720 }, 720),
+      isPingLatencyLossExcluded(),
+    ])
     return {
       success: true,
       data: {
-        services: serviceDataFromMetricSeries(metricData.series, metricData.tasks, uuids),
+        services: serviceDataFromMetricSeries(metricData.series, metricData.tasks, uuids, backendExcludesLoss),
         cycle_transfer_stats: {},
       },
     }
@@ -944,14 +966,63 @@ const getPublicInfo = async (): Promise<any> => {
   return info
 }
 
+let versionInfoCache: any = null
+let versionInfoPromise: Promise<any> | null = null
+
 const getVersionInfo = async (): Promise<any> => {
-  try {
-    const version = await SharedClient().call("public:getVersion")
-    if (version?.version) return version
-  } catch {
-    // 旧版没有 public:getVersion 时回退。
+  if (versionInfoCache) return versionInfoCache
+  if (versionInfoPromise) return versionInfoPromise
+
+  versionInfoPromise = (async () => {
+    try {
+      const version = await SharedClient().call("public:getVersion")
+      if (version?.version) {
+        versionInfoCache = version
+        return version
+      }
+    } catch {
+      // 旧版没有 public:getVersion 时回退。
+    }
+    const fallback = await SharedClient().call("common:getVersion")
+    if (fallback?.version) {
+      versionInfoCache = fallback
+    }
+    return fallback
+  })().finally(() => {
+    versionInfoPromise = null
+  })
+
+  return versionInfoPromise
+}
+
+// Komari 1.7.0 (以及 2026-12-19 起的 Snapshot，对应 PR #729) 已在服务端排除 -1 ms 丢包探测。
+export const versionExcludesPingLossInLatency = (version: unknown): boolean => {
+  if (typeof version !== "string") return false
+  const trimmed = version.trim()
+  if (!trimmed) return false
+
+  const semver = trimmed.match(/^v?(\d+)\.(\d+)(?:\.(\d+))?/i)
+  if (semver) {
+    const major = Number(semver[1])
+    const minor = Number(semver[2])
+    return major > 1 || (major === 1 && minor >= 7)
   }
-  return SharedClient().call("common:getVersion")
+
+  const snapshot = trimmed.match(/^snapshot-(\d{6})/i)
+  if (snapshot) {
+    return Number(snapshot[1]) >= 261219
+  }
+
+  return false
+}
+
+const isPingLatencyLossExcluded = async (): Promise<boolean> => {
+  try {
+    const info = await getVersionInfo()
+    return versionExcludesPingLossInLatency(info?.version)
+  } catch {
+    return false
+  }
 }
 
 export const fetchPingRetentionHours = async (): Promise<number | null> => {

@@ -15,6 +15,10 @@ export interface NezhaServer {
   display_index?: number
   traffic_limit?: number
   traffic_limit_type?: string
+  traffic_cycle_mode?: "agent" | "monthly" | "fixed_days" | "manual" | string
+  traffic_cycle_start?: string
+  traffic_cycle_end?: string
+  traffic_calibrated?: boolean
   expired_at?: string
   // Komari 后端权威 online 字段(基于 WS 连接 + presence TTL),优先于 last_active 时间差
   online?: boolean
@@ -55,6 +59,15 @@ export interface NezhaServerStatus {
   process_count: number
   temperatures: temperature[]
   gpu: number[]
+  gpu_detailed_info?: GpuDeviceInfo[]
+}
+
+export interface GpuDeviceInfo {
+  name: string
+  memory_total: number
+  memory_used: number
+  utilization: number
+  temperature: number
 }
 
 interface temperature {

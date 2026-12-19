@@ -48,6 +48,11 @@ type cpuChartData = {
   cpu: number
 }
 
+type gpuChartData = {
+  timeStamp: string
+  gpu: number
+}
+
 type processChartData = {
   timeStamp: string
   process: number
@@ -95,6 +100,11 @@ export default function ServerDetailChart({ server_id }: { server_id: string }) 
     return <ServerDetailChartLoading />
   }
 
+  const hasGpu =
+    (server.state.gpu_detailed_info && server.state.gpu_detailed_info.length > 0) ||
+    (server.host.gpu && server.host.gpu.length > 0) ||
+    (server.state.gpu && server.state.gpu.length > 0)
+
   return (
     <>
       <section className="grid md:grid-cols-2 lg:grid-cols-3 grid-cols-1 gap-3 server-charts">
@@ -104,6 +114,7 @@ export default function ServerDetailChart({ server_id }: { server_id: string }) 
         <MemChart now={nezhaWsData.now} data={server} messageHistory={messageHistory} />
         <NetworkChart now={nezhaWsData.now} data={server} messageHistory={messageHistory} />
         <ConnectChart now={nezhaWsData.now} data={server} messageHistory={messageHistory} />
+        {hasGpu && <GpuChart now={nezhaWsData.now} data={server} messageHistory={messageHistory} />}
       </section>
       <CpuStealChart uuid={server.uuid} />
     </>
@@ -838,6 +849,167 @@ function ConnectChart({ now, data, messageHistory }: { now: number; data: NezhaS
               <Line isAnimationActive={false} dataKey="udp" type="linear" stroke="hsl(var(--chart-4))" strokeWidth={1} dot={false} />
             </LineChart>
           </ChartContainer>
+        </section>
+      </CardContent>
+    </Card>
+  )
+}
+
+function getGpuAverageUsage(server: NezhaServer): number {
+  const details = server.state.gpu_detailed_info
+  if (details && details.length > 0) {
+    return details.reduce((sum, item) => sum + item.utilization, 0) / details.length
+  }
+  if (server.state.gpu && server.state.gpu.length > 0) {
+    return server.state.gpu.reduce((sum, v) => sum + v, 0) / server.state.gpu.length
+  }
+  return 0
+}
+
+function GpuChart({ now, data, messageHistory }: { now: number; data: NezhaServer; messageHistory: NezhaWebsocketResponse[] }) {
+  const [gpuChartData, setGpuChartData] = useState<gpuChartData[]>([])
+  const hasInitialized = useRef(false)
+  const [historyLoaded, setHistoryLoaded] = useState(false)
+
+  const { gpu_detailed_info, gpu_info } = formatNezhaInfo(now, data)
+  const gpuUsage = getGpuAverageUsage(data)
+
+  const customBackgroundImage = (window.CustomBackgroundImage as string) !== "" ? window.CustomBackgroundImage : undefined
+
+  const totalMemUsed = gpu_detailed_info.reduce((sum, item) => sum + item.memory_used, 0)
+  const totalMemTotal = gpu_detailed_info.reduce((sum, item) => sum + item.memory_total, 0)
+  const validTemps = gpu_detailed_info.map((item) => item.temperature).filter((temp) => Number.isFinite(temp) && temp > 0)
+  const avgTemp = validTemps.length > 0 ? validTemps.reduce((sum, temp) => sum + temp, 0) / validTemps.length : null
+
+  useEffect(() => {
+    if (!hasInitialized.current && messageHistory.length > 0) {
+      const historyData = messageHistory
+        .map((wsData) => {
+          const server = wsData.servers.find((s) => s.id === data.id)
+          if (!server) return null
+          return {
+            timeStamp: wsData.now.toString(),
+            gpu: getGpuAverageUsage(server),
+          }
+        })
+        .filter((item): item is gpuChartData => item !== null)
+        .reverse()
+
+      setGpuChartData(historyData)
+      hasInitialized.current = true
+      setHistoryLoaded(true)
+    }
+  }, [messageHistory, data.id])
+
+  useEffect(() => {
+    if (data && historyLoaded) {
+      const timestamp = Date.now().toString()
+      setGpuChartData((prevData) => {
+        let newData: gpuChartData[] = []
+        if (prevData.length === 0) {
+          newData = [
+            { timeStamp: timestamp, gpu: gpuUsage },
+            { timeStamp: timestamp, gpu: gpuUsage },
+          ]
+        } else {
+          newData = [...prevData, { timeStamp: timestamp, gpu: gpuUsage }]
+          if (newData.length > 30) {
+            newData.shift()
+          }
+        }
+        return newData
+      })
+    }
+  }, [data, historyLoaded, gpuUsage])
+
+  const chartConfig = {
+    gpu: {
+      label: "GPU",
+    },
+  } satisfies ChartConfig
+
+  return (
+    <Card
+      className={cn(
+        {
+          "bg-card/70": customBackgroundImage,
+        },
+        gpu_detailed_info.length > 1 && "md:col-span-2 lg:col-span-3",
+      )}
+    >
+      <CardContent className="px-6 py-3">
+        <section className="flex flex-col gap-1.5">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-md font-medium">GPU</p>
+              {gpu_detailed_info.length === 1 && gpu_detailed_info[0].name ? (
+                <p className="text-[11px] text-muted-foreground truncate">{gpu_detailed_info[0].name}</p>
+              ) : gpu_info.length > 0 && gpu_detailed_info.length === 0 ? (
+                <p className="text-[11px] text-muted-foreground truncate">{gpu_info.join(", ")}</p>
+              ) : null}
+            </div>
+            <section className="flex flex-col items-end gap-0.5 shrink-0">
+              <section className="flex items-center gap-2">
+                <p className="text-xs text-end font-medium tabular-nums">{gpuUsage.toFixed(2)}%</p>
+                <AnimatedCircularProgressBar className="size-3 text-[0px]" max={100} min={0} value={gpuUsage} primaryColor="hsl(var(--chart-3))" />
+              </section>
+              {(totalMemTotal > 0 || avgTemp !== null) && (
+                <div className="flex items-center gap-2 text-[11px] font-medium text-muted-foreground tabular-nums">
+                  {totalMemTotal > 0 && (
+                    <span>
+                      {formatBytes(totalMemUsed)} / {formatBytes(totalMemTotal)}
+                    </span>
+                  )}
+                  {avgTemp !== null && <span>{avgTemp.toFixed(2)}°C</span>}
+                </div>
+              )}
+            </section>
+          </div>
+          <ChartContainer config={chartConfig} className="aspect-auto h-[130px] w-full">
+            <AreaChart
+              accessibilityLayer
+              data={gpuChartData}
+              margin={{
+                top: 12,
+                left: 12,
+                right: 12,
+              }}
+            >
+              <CartesianGrid vertical={false} />
+              <XAxis
+                dataKey="timeStamp"
+                tickLine={false}
+                axisLine={false}
+                tickMargin={8}
+                minTickGap={200}
+                interval="preserveStartEnd"
+                tickFormatter={(value) => formatRelativeTime(value)}
+              />
+              <YAxis tickLine={false} axisLine={false} mirror={true} tickMargin={-15} domain={[0, 100]} tickFormatter={(value) => `${value}%`} />
+              {renderLiveTooltip((v) => `${v.toFixed(2)}%`, { gpu: "GPU" })}
+              <Area isAnimationActive={false} dataKey="gpu" type="step" fill="hsl(var(--chart-3))" fillOpacity={0.3} stroke="hsl(var(--chart-3))" />
+            </AreaChart>
+          </ChartContainer>
+          {gpu_detailed_info.length > 1 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1 border-t border-border/60">
+              {gpu_detailed_info.map((dev, idx) => (
+                <div key={idx} className="flex items-center justify-between gap-2 rounded-md bg-muted/40 px-2.5 py-1.5 text-[11px] tabular-nums">
+                  <span className="truncate font-medium text-foreground">
+                    #{idx} {dev.name || "GPU"}
+                  </span>
+                  <div className="flex items-center gap-2 shrink-0 text-muted-foreground">
+                    <span className="font-semibold text-foreground">{dev.utilization.toFixed(1)}%</span>
+                    {dev.memory_total > 0 && (
+                      <span>
+                        {formatBytes(dev.memory_used)}/{formatBytes(dev.memory_total)}
+                      </span>
+                    )}
+                    {dev.temperature > 0 && <span>{dev.temperature.toFixed(2)}°C</span>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
       </CardContent>
     </Card>
