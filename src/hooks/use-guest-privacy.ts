@@ -1,7 +1,12 @@
 import { SharedClient } from "@/hooks/use-rpc2"
 import { useQuery } from "@tanstack/react-query"
+import { useLocation } from "react-router-dom"
 
 const SESSION_SALT = Math.floor(Math.random() * 1_000_000_000)
+const PRIVACY_BYPASS_SESSION_KEY = "kozha-privacy-bypass"
+
+const FALSY_PARAM_VALUES = new Set(["0", "false", "off", "no"])
+const TRUTHY_PARAM_VALUES = new Set(["1", "true", "on", "yes"])
 
 const ADJECTIVES = [
   "Oak", "Pine", "Cedar", "Maple", "Birch", "Willow", "Moss", "Fern",
@@ -39,6 +44,46 @@ export function isGuestPrivacyConfigEnabled(): boolean {
   return raw === true || raw === "true" || raw === "1"
 }
 
+/**
+ * 检查是否通过 URL 参数临时绕过游客隐私脱敏模式（仅当前标签页会话有效，关闭标签页自动恢复）：
+ * - 绕过：?privacy=0 / ?privacy=off / ?privacy=false / ?unmask=1 / ?unmask=true
+ * - 恢复：?privacy=1 / ?privacy=on / ?privacy=true / ?unmask=0 / ?unmask=false
+ */
+export function isGuestPrivacyBypassed(search?: string): boolean {
+  if (typeof window === "undefined") return false
+  try {
+    const params = new URLSearchParams(search ?? window.location.search)
+
+    const privacyParam = params.get("privacy")?.trim().toLowerCase()
+    if (privacyParam !== undefined) {
+      if (FALSY_PARAM_VALUES.has(privacyParam)) {
+        sessionStorage.setItem(PRIVACY_BYPASS_SESSION_KEY, "1")
+        return true
+      }
+      if (TRUTHY_PARAM_VALUES.has(privacyParam)) {
+        sessionStorage.removeItem(PRIVACY_BYPASS_SESSION_KEY)
+        return false
+      }
+    }
+
+    const unmaskParam = params.get("unmask")?.trim().toLowerCase()
+    if (unmaskParam !== undefined) {
+      if (unmaskParam === "" || TRUTHY_PARAM_VALUES.has(unmaskParam)) {
+        sessionStorage.setItem(PRIVACY_BYPASS_SESSION_KEY, "1")
+        return true
+      }
+      if (FALSY_PARAM_VALUES.has(unmaskParam)) {
+        sessionStorage.removeItem(PRIVACY_BYPASS_SESSION_KEY)
+        return false
+      }
+    }
+
+    return sessionStorage.getItem(PRIVACY_BYPASS_SESSION_KEY) === "1"
+  } catch {
+    return false
+  }
+}
+
 export async function fetchAuthStatus(): Promise<boolean> {
   try {
     const me: any = await SharedClient().call("common:getMe")
@@ -68,19 +113,21 @@ export async function fetchAuthStatus(): Promise<boolean> {
 }
 
 export function useGuestPrivacy() {
+  const { search } = useLocation()
   const configEnabled = isGuestPrivacyConfigEnabled()
+  const bypassed = isGuestPrivacyBypassed(search)
 
   const { data: isLoggedIn, isPending } = useQuery({
     queryKey: ["auth-status"],
     queryFn: fetchAuthStatus,
-    enabled: configEnabled,
+    enabled: configEnabled && !bypassed,
     staleTime: 60 * 1000,
     refetchOnWindowFocus: true,
     retry: false,
   })
 
-  // 配置开启且未登录（或正在校验登录态）时启用脱敏，避免短暂闪现真实信息
-  const isGuestMasked = configEnabled && (isPending || isLoggedIn !== true)
+  // 配置开启、未通过 URL 临时绕过且未登录（或正在校验登录态）时启用脱敏，避免短暂闪现真实信息
+  const isGuestMasked = configEnabled && !bypassed && (isPending || isLoggedIn !== true)
 
   const getDisplayName = (server: { id: number; uuid?: string; name: string }) => {
     if (!isGuestMasked) return server.name

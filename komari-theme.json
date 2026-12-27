@@ -2,7 +2,7 @@
     "name": "kozha",
     "short": "kozha",
     "description": "A better nezha Theme for Komari Monitor",
-    "version": "1.4.0",
+    "version": "1.5.0",
     "author": "telly3e",
     "url": "https://github.com/telly3e/kozha",
     "preview": "preview.png",
@@ -189,17 +189,17 @@
             },
             {
                 "key": "EnableSeasonalEasterEgg",
-                "name": "四季飘落彩蛋",
+                "name": "四季与节日飘落彩蛋",
                 "type": "switch",
                 "default": true,
-                "help": "开启后每次打开页面有 33% 几率自动触发当季飘落彩蛋（春💐/夏🏖️/秋🍂/冬🎄☃️），其余默认关闭；点击“概览”前的图标也可随时手动切换。"
+                "help": "开启后自动识别当前季节与公历节日：圣诞节（12月24-25日）、万圣节（10月31日）与情人节（2月14日）必定触发，冬季飘雪 33% 概率触发，春樱/夏萤/秋叶 15% 概率触发；点击“概览”前的图标仅在当前特效的开/关之间切换。"
             },
             {
                 "key": "EnableGuestPrivacyMode",
                 "name": "游客隐私脱敏模式",
                 "type": "switch",
                 "default": false,
-                "help": "开启后未登录访客将隐藏节点标签、流量进度条、价格/剩余天数与资产统计卡片，并将服务器名称替换为本次访问随机生成的代号；登录后台后自动恢复完整信息。"
+                "help": "开启后未登录访客将隐藏节点标签、流量进度条、价格/剩余天数与资产统计卡片，并将服务器名称替换为本次访问随机生成的代号；登录后台后自动恢复完整信息。支持在 URL 后添加 ?privacy=off（或 ?unmask=1）临时绕过（仅当前标签页生效，?privacy=on 可恢复）。"
             },
             {
                 "name": "卡片显示设置",

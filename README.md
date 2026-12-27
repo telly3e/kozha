@@ -9,8 +9,8 @@
 - 内置 **Silk 丝绸流光**（纯 WebGL2）与 **Aurora 极光**动态背景，可在主题配置 `BuiltinBackgroundStyle` 中切换（`silk` / `aurora` / `none`）
 - 支持通过 `SilkBackgroundColor` 自定义 Silk 丝绸背景主色调（留空默认 `#7B7481`）
 - 支持自定义桌面端/移动端背景图片、Logo、插图、主题模式和导航链接
-- 内置 **四季飘落彩蛋**（`EnableSeasonalEasterEgg`）：每次打开页面有 33% 几率自动触发当季轻量微粒（春 `💐` 落樱、夏 `🏖️` 萤火、秋 `🍂` 落叶、冬 `🎄`/`☃️` 初雪），点击“概览”前的图标可随时手动切换或关闭
-- 内置 **游客隐私脱敏模式**（`EnableGuestPrivacyMode`，默认关闭）：开启后未登录访客隐藏标签、流量条、价格/剩余天数与资产卡片，并将机器名称替换为单次会话随机代号，登录后台后自动恢复完整信息
+- 内置 **四季与节日飘落彩蛋**（`EnableSeasonalEasterEgg`）：内置 Pixiv 风格无损动态 WebP 特效，自动按当前日期与公历节日触发（圣诞节 12.24–25 / 万圣节 10.31 / 情人节 2.14 必定触发，冬季飘雪 33%，春樱 `💐` / 夏萤 `🏖️` / 秋叶 `🍂` 15%）；冬季飘雪位于卡片上方，其余特效位于背景与卡片之间；点击“概览”前的图标仅开关当前特效，也支持在 URL 中通过 `?season=spring|summer|autumn|winter|halloween|valentine|off` 指定查看任意特效
+- 内置 **游客隐私脱敏模式**（`EnableGuestPrivacyMode`，默认关闭）：开启后未登录访客隐藏标签、流量条、价格/剩余天数与资产卡片，并将机器名称替换为单次会话随机代号，登录后台后自动恢复完整信息；支持在 URL 中附加 `?privacy=off`（或 `?unmask=1`）在当前标签页会话内临时绕过（`?privacy=on` 可立即恢复）
 - 路由与地图按需懒加载（`ServerDetail`、`GlobalMap`、`ServiceTracker`），大幅缩减首屏 JS 体积
 
 ### 分组与地区筛选

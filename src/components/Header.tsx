@@ -14,7 +14,13 @@ import { useTranslation } from "react-i18next"
 import { useNavigate } from "react-router-dom"
 
 import { LanguageSwitcher } from "./LanguageSwitcher"
-import { SEASON_META, cycleSeasonMode, isSeasonalEasterEggEnabled, useSeasonMode } from "./SeasonalEasterEgg"
+import {
+  SEASON_META,
+  getTargetSeasonForNow,
+  isSeasonalEasterEggEnabled,
+  toggleSeasonMode,
+  useSeasonMode,
+} from "./SeasonalEasterEgg"
 import { SearchButton } from "./SearchButton"
 import { LoadingSpinner } from "./loading/Loader"
 import { Button } from "./ui/button"
@@ -295,6 +301,15 @@ function Overview() {
   const seasonalEnabled = isSeasonalEasterEggEnabled()
   const isZh = i18n.language?.toLowerCase().startsWith("zh")
   const seasonInfo = SEASON_META[seasonMode]
+  const targetSeasonInfo = SEASON_META[getTargetSeasonForNow()]
+  const seasonTooltip =
+    seasonMode === "off"
+      ? isZh
+        ? `点击开启「${targetSeasonInfo.zh}」彩蛋`
+        : `Click to enable ${targetSeasonInfo.en}`
+      : isZh
+        ? `${seasonInfo.zh} · 点击关闭彩蛋`
+        : `${seasonInfo.en} · Click to turn off`
   const [time, setTime] = useState(getClockTime)
 
   useEffect(() => {
@@ -310,9 +325,9 @@ function Overview() {
         {seasonalEnabled ? (
           <button
             type="button"
-            onClick={() => cycleSeasonMode()}
-            title={`${isZh ? seasonInfo.zh : seasonInfo.en} · ${isZh ? "点击切换四季彩蛋" : "Click to cycle seasons"}`}
-            aria-label={isZh ? "切换四季彩蛋" : "Cycle seasonal easter egg"}
+            onClick={() => toggleSeasonMode()}
+            title={seasonTooltip}
+            aria-label={isZh ? "开关当季彩蛋" : "Toggle seasonal easter egg"}
             className="inline-flex cursor-pointer select-none items-center justify-center transition-transform duration-200 hover:scale-125 active:scale-95"
           >
             {seasonInfo.icon}
