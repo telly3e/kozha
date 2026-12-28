@@ -2,7 +2,7 @@
     "name": "kozha",
     "short": "kozha",
     "description": "A better nezha Theme for Komari Monitor",
-    "version": "1.5.0",
+    "version": "1.5.1",
     "author": "telly3e",
     "url": "https://github.com/telly3e/kozha",
     "preview": "preview.png",
@@ -241,7 +241,7 @@
                 "key": "DefaultBillingCurrency",
                 "name": "默认账单货币",
                 "type": "select",
-                "options": "跟随后端,CNY,JPY,USD,EUR,HKD,TWD,KRW,SGD,CAD,AUD",
+                "options": "跟随后端,CNY,JPY,USD,EUR,HKD,TWD,KRW,SGD,CAD,AUD,UAH",
                 "default": "跟随后端",
                 "help": "没有单独覆盖时使用的货币。选择跟随后端时使用 Komari 节点的 currency 字段；后端填裸 ¥/￥ 时按 CNY 识别，日元建议填 JPY、JP¥ 或单独覆盖。"
             },

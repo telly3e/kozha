@@ -56,6 +56,7 @@ const DEFAULT_EXCHANGE_RATES: ExchangeRates = {
   EUR: 0.12102,
   GBP: 0.105581,
   JPY: 22.231552,
+  UAH: 6.71,
 }
 const CURRENCY_SYMBOLS: Record<string, string> = {
   CNY: "¥",
@@ -64,6 +65,7 @@ const CURRENCY_SYMBOLS: Record<string, string> = {
   EUR: "€",
   GBP: "£",
   JPY: "¥",
+  UAH: "₴",
 }
 
 function getInitialCurrency(): string {

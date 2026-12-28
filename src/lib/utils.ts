@@ -309,11 +309,13 @@ const STATIC_CURRENCY_LABELS: Record<string, string> = {
   SGD: "S$",
   CAD: "CA$",
   AUD: "A$",
+  UAH: "\u20b4",
   $: "$",
   "\u20ac": "\u20ac",
   "\u00a3": "\u00a3",
   "\u00a5": "\u00a5",
   "\uffe5": "\uffe5",
+  "\u20b4": "\u20b4",
 }
 
 function getCurrencyLabel(currency: string): string | undefined {
@@ -340,6 +342,7 @@ export function normalizeBillingCurrency(currency?: unknown): string {
   if (compact === "US$") return "USD"
   if (compact === "HK$") return "HKD"
   if (compact === "NT$") return "TWD"
+  if (compact === "UAH" || compact === "\u20b4" || raw.includes("\u0433\u0440\u043d") || raw.includes("\u683c\u91cc\u592b\u7eb3")) return "UAH"
 
   return compact || raw
 }
@@ -348,11 +351,11 @@ export function stripCurrencyMarks(amount: string): string {
   return amount
     .trim()
     .replace(
-      /^(?:CNY|RMB|JPY|USD|EUR|GBP|HKD|TWD|KRW|SGD|CAD|AUD|CN\u00a5|CN\uffe5|JP\u00a5|JP\uffe5|US\$|HK\$|NT\$|\$|\u20ac|\u00a3|\u00a5|\uffe5)\s*/i,
+      /^(?:CNY|RMB|JPY|USD|EUR|GBP|HKD|TWD|KRW|SGD|CAD|AUD|UAH|CN\u00a5|CN\uffe5|JP\u00a5|JP\uffe5|US\$|HK\$|NT\$|\$|\u20ac|\u00a3|\u00a5|\uffe5|\u20b4)\s*/i,
       "",
     )
     .replace(
-      /\s*(?:CNY|RMB|JPY|USD|EUR|GBP|HKD|TWD|KRW|SGD|CAD|AUD|CN\u00a5|CN\uffe5|JP\u00a5|JP\uffe5|US\$|HK\$|NT\$|\$|\u20ac|\u00a3|\u00a5|\uffe5)$/i,
+      /\s*(?:CNY|RMB|JPY|USD|EUR|GBP|HKD|TWD|KRW|SGD|CAD|AUD|UAH|CN\u00a5|CN\uffe5|JP\u00a5|JP\uffe5|US\$|HK\$|NT\$|\$|\u20ac|\u00a3|\u00a5|\uffe5|\u20b4)$/i,
       "",
     )
     .trim()
@@ -563,7 +566,7 @@ const TAG_COLORS = [
   "Red", "Ruby", "Crimson", "Pink", "Plum", "Purple", "Violet", "Iris",
   "Indigo", "Blue", "Cyan", "Teal", "Jade", "Green", "Grass", "Lime", "Mint", "Sky",
 ]
-const TAG_CURRENCIES = ["CNY", "JPY", "USD", "EUR", "GBP", "HKD", "TWD", "KRW", "SGD", "CAD", "AUD"]
+const TAG_CURRENCIES = ["CNY", "JPY", "USD", "EUR", "GBP", "HKD", "TWD", "KRW", "SGD", "CAD", "AUD", "UAH"]
 
 const TAG_COLOR_EXTRACT = new RegExp(`<\\s*(${TAG_COLORS.join("|")})\\s*>`, "i")
 const TAG_COLOR_REMOVE = new RegExp(`<\\s*(?:${TAG_COLORS.join("|")})\\s*>`, "ig")
